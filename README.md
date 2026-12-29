@@ -1,12 +1,10 @@
 # V's Extentions
 
-Official plugin repository for **Caye** extensions published by **V's Extentions** (`RukiV/caye-plugins`).
-
 ## Available plugins
 
 | Plugin | ID | Description | Source |
 | --- | --- | --- | --- |
-| **KHInsider Soundtracks** | `v.khinsiderplugin` | Search, stream and download video game soundtracks in MP3 and FLAC from downloads.khinsider.com | [`khinsider/`](khinsider/) |
+| **KHInsider Soundtracks** | Search, stream and download video game soundtracks in MP3 and FLAC from downloads.khinsider.com | [`khinsider/`](khinsider/) |
 
 ## Install in Caye (recommended: repository install)
 
