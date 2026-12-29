@@ -162,6 +162,8 @@ def safe_stage_files(rel_paths):
         p = ROOT / rel
         if p.exists():
             allowed.append(rel)
+    if not allowed:
+        raise RuntimeError("Allowlisted files not found on disk — check staging allowlist.")
     git("add", "--", *allowed)
 
     staged_raw = git("diff", "--cached", "--name-only", "-z").stdout
@@ -170,11 +172,12 @@ def safe_stage_files(rel_paths):
     for b in bad:
         git("rm", "--cached", "-f", "--", b, check=False)
         print("Unstaged forbidden local/secret file: %s" % b)
-    staged_after = [s for s in git("diff", "--cached", "--name-only", "-z").stdout.split("\0") if s]
-    still_bad = [s for s in staged_after if FORBIDDEN_STAGED_RE.search(s)]
-    if still_bad:
-        raise RuntimeError("Refusing to commit forbidden files: %s" % still_bad)
-    return staged_after
+
+    tracked = [s for s in git("ls-files").stdout.splitlines() if s]
+    bad_tracked = [s for s in tracked if FORBIDDEN_STAGED_RE.search(s)]
+    if bad_tracked:
+        raise RuntimeError("Refusing to release with forbidden files tracked in git: %s" % bad_tracked)
+    return allowed
 
 
 def ensure_git_repo():
@@ -456,14 +459,7 @@ def main():
         rel_plugin + "/LICENSE",
         rel_plugin + "/assets",
     ]
-    staged = safe_stage_files(rel_files)
-    if not staged:
-        raise RuntimeError("Nothing staged to commit — check staging allowlist.")
-
-    for sp in staged:
-        sp_lower = sp.lower()
-        if "release" in sp_lower and sp_lower.endswith(".hex"):
-            raise RuntimeError("Refusing key file in commit.")
+    safe_stage_files(rel_files)
 
     diff_rc = subprocess.run(["git", "diff", "--cached", "--quiet"], cwd=str(ROOT)).returncode
     if diff_rc == 0:
