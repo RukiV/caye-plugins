@@ -1,0 +1,27 @@
+# Packed archives and build output
+*.caye.zip
+*.zip
+dist/
+
+# Caye CLI local state (always keep clean before packing)
+.caye-state.json
+**/.caye-state.json
+
+# Local-only agent rules and scratch files (not part of public repo)
+AGENTS.md
+PLAN.md
+find-input.json
+~/
+
+# Signing keys — NEVER commit (real keys live outside repo at C:\Users\v\.caye-keys\release.hex)
+keys/
+*.hex
+*.pem
+*.key
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+node_modules/
+__pycache__/
+*.pyc

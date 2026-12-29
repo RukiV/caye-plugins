@@ -1,0 +1,100 @@
+{
+  "id": "v.khinsiderplugin",
+  "name": "KHInsider Soundtracks",
+  "description": "Search, stream and download video game soundtracks in MP3 and FLAC from downloads.khinsider.com.",
+  "publisher": "V's Extentions",
+  "version": "0.2.2",
+  "releaseNotes": "Initial release by V's Extentions.",
+  "license": "MIT",
+  "sdk": "^1.0.0",
+  "backend": "backend.js",
+  "resourceClass": "ordinary",
+  "dataVersion": 1,
+  "permissions": [
+    "http:*",
+    "cache",
+    "library.read"
+  ],
+  "connectionFields": [
+    {
+      "id": "siteUrl",
+      "label": "KHInsider URL",
+      "kind": "url",
+      "required": false,
+      "default": "https://downloads.khinsider.com"
+    },
+    {
+      "id": "format",
+      "label": "Preferred audio format",
+      "kind": "choice",
+      "required": false,
+      "options": [
+        { "value": "mp3", "label": "MP3" },
+        { "value": "flac", "label": "FLAC" }
+      ],
+      "default": "mp3"
+    }
+  ],
+  "providers": [
+    {
+      "id": "v.khinsiderplugin:catalog",
+      "name": "KHInsider Catalog",
+      "methods": ["catalog.spec", "catalog.find", "catalog.read", "catalog.browse"],
+      "kinds": ["caye.music:album", "caye.music:track"],
+      "connectionScopes": ["server"],
+      "connectionGroup": "khinsider",
+      "feeds": [
+        { "id": "recent", "name": "Recently added", "kindIds": ["caye.music:album"] },
+        { "id": "soundtracks", "name": "Soundtracks", "kindIds": ["caye.music:album"] },
+        { "id": "gamerips", "name": "Gamerips", "kindIds": ["caye.music:album"] }
+      ],
+      "filters": [
+        { "key": "year" },
+        {
+          "key": "sort",
+          "values": [
+            { "id": "relevance", "label": "Relevance" },
+            { "id": "name", "label": "Name" },
+            { "id": "year", "label": "Year" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v.khinsiderplugin:source",
+      "name": "KHInsider Streaming",
+      "methods": ["source.search", "source.read", "source.list", "source.find", "source.resolve"],
+      "kinds": ["caye.music:album", "caye.music:track"],
+      "connectionScopes": ["server"],
+      "connectionGroup": "khinsider"
+    },
+    {
+      "id": "v.khinsiderplugin:downloads",
+      "name": "KHInsider Downloads",
+      "methods": ["acquisition.find", "acquisition.resolve"],
+      "kinds": ["caye.music:album", "caye.music:track"],
+      "connectionScopes": ["server"],
+      "connectionGroup": "khinsider",
+      "smartFilters": ["text", "best"]
+    },
+    {
+      "id": "v.khinsiderplugin:tools",
+      "name": "KHInsider Tools",
+      "methods": ["action.run"],
+      "kinds": [],
+      "connectionScopes": ["server"]
+    }
+  ],
+  "actions": [
+    {
+      "id": "v.khinsiderplugin:check",
+      "name": "Check KHInsider connection",
+      "providerId": "v.khinsiderplugin:tools",
+      "target": "none",
+      "inputFields": [],
+      "resultFields": [],
+      "durable": false
+    }
+  ],
+  "kinds": []
+}
