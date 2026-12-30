@@ -169,10 +169,19 @@ function mapReleaseType(rawType) {
   return "Album";
 }
 
+function normalizeCoverUrl(raw, base) {
+  var cover = cleanHttpUrl(resolveUrl(decodeEntities(raw || ""), base || DEFAULT_BASE));
+  if (!cover) return "";
+  cover = cover.replace("/thumbs_small/", "/").replace("/thumbs/", "/");
+  if (cover.indexOf("https://") !== 0) return "";
+  return cover;
+}
+
 function coverArtworkUrls(cover) {
-  if (!cover || cover.indexOf("https://") !== 0) return [];
-  var mediaType = /\.png(?:\?|$)/i.test(cover) ? "image/png" : "image/jpeg";
-  return [{ role: "cover", mediaType: mediaType, url: cover }];
+  var normalized = normalizeCoverUrl(cover, DEFAULT_BASE);
+  if (!normalized) return [];
+  var mediaType = /\.png(?:\?|$)/i.test(normalized) ? "image/png" : "image/jpeg";
+  return [{ role: "cover", mediaType: mediaType, url: normalized }];
 }
 
 function isChallenge(res, body) {
@@ -332,6 +341,8 @@ function squidAlbumItem(item) {
   if (rt) fields["caye.music:releaseType"] = { kind: "text", text: rt };
   var out = albumItem(slug, item.title || slug, fields);
   out.equivalents = [sourceRefFor("album", slug)];
+  var artwork = coverArtworkUrls(item && (item.icon || item.cover || item.thumbnail || ""));
+  if (artwork.length) out.artwork = artwork;
   return out;
 }
 
@@ -467,7 +478,7 @@ function parseSearchRows(html, finalUrl, base) {
   if (redirectSlug && redirectSlug.indexOf("/") === -1) {
     var meta = parseAlbumMeta(html, redirectSlug, base);
     return {
-      rows: [{ slug: redirectSlug, name: meta.title, type: meta.albumType, year: meta.year }],
+      rows: [{ slug: redirectSlug, name: meta.title, type: meta.albumType, year: meta.year, cover: meta.cover || "" }],
       total: 1
     };
   }
@@ -492,12 +503,21 @@ function parseSearchRows(html, finalUrl, base) {
     seen[slug] = true;
     var year = 0;
     var type = "";
+    var cover = "";
     for (var c = 0; c < cells.length; c++) {
       var t = cells[c].text;
       if (!year && /^(?:19|20)\d{2}$/.test(t)) year = parseInt(t, 10);
       if (!type && /^(gamerip|soundtrack|single|arrangement|remix|compilation|inspired by)/i.test(t)) type = t;
+      if (!cover) {
+        var img = cells[c].html.match(/<img\b[^>]*src=["']([^"']+)["']/i);
+        if (img) cover = normalizeCoverUrl(img[1], base);
+      }
     }
-    rows.push({ slug: slug, name: link.label || slug, type: type, year: year });
+    if (!cover) {
+      var rowImg = rm[1].match(/<img\b[^>]*src=["']([^"']+)["']/i);
+      if (rowImg) cover = normalizeCoverUrl(rowImg[1], base);
+    }
+    rows.push({ slug: slug, name: link.label || slug, type: type, year: year, cover: cover });
   }
   return { rows: rows, total: total };
 }
@@ -535,7 +555,7 @@ function parseAlbumMeta(html, slug, base) {
       raw.match(/<meta\b[^>]*content=["']([^"']+)["'][^>]*property=["']og:image["']/i);
     if (og) cover = og[1];
   }
-  cover = resolveUrl(cover, baseUrlValue).replace("/thumbs/", "/");
+  cover = normalizeCoverUrl(cover, baseUrlValue);
 
   var playlist = parsePlayerTracks(raw);
   var bySongId = {};
@@ -699,6 +719,8 @@ async function find(context, query) {
       if (rt) fields["caye.music:releaseType"] = { kind: "text", text: rt };
       var item = albumItem(row.slug, row.name, fields);
       item.equivalents = [sourceRefFor("album", row.slug)];
+      var artwork = coverArtworkUrls(row.cover);
+      if (artwork.length) item.artwork = artwork;
       return item;
     });
     var nextCursor = offset + rows.length < all.length ? String(offset + rows.length) : "";
@@ -755,7 +777,10 @@ async function browse(context, query) {
     var fallback = list.slice(start, start + limit).map(function (row) {
       var fields = {};
       if (row.year) fields["caye.music:year"] = { kind: "number", number: row.year };
-      return albumItem(row.slug, row.name, fields);
+      var item = albumItem(row.slug, row.name, fields);
+      var artwork = coverArtworkUrls(row.cover);
+      if (artwork.length) item.artwork = artwork;
+      return item;
     });
     var nextCur = start + fallback.length < list.length ? String(page + 1) : "";
     return { items: fallback, nextCursor: nextCur, state: "partial" };

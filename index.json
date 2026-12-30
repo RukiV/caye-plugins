@@ -4,13 +4,13 @@
     {
       "pluginId": "v.khinsiderplugin",
       "name": "KHInsider Soundtracks",
-      "version": "0.2.2",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.khinsiderplugin-0.2.2/v.khinsiderplugin-0.2.2.caye.zip",
-      "digest": "sha256:b81758ca181e6149e665341c75d4afe9d9f9495e042bf48f07ab7e747aeb4565",
+      "version": "0.2.3",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.khinsiderplugin-0.2.3/v.khinsiderplugin-0.2.3.caye.zip",
+      "digest": "sha256:010f771b5219294eff6fa75684ff6f7cec029530c57bbfc0a9fe203a01f34700",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search, stream and download video game soundtracks in MP3 and FLAC from downloads.khinsider.com.",
-      "notes": "Initial release by V's Extentions.",
+      "notes": "Show album cover art in search and browse results.",
       "tags": [
         "music",
         "soundtracks",

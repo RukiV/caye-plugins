@@ -204,6 +204,20 @@ function offline() {
   assert(st.mp3 && st.mp3.url.indexOf(".mp3") !== -1 && st.mp3.size > 0, "track page mp3 parsed");
   assert(st.flac && st.flac.url.indexOf(".flac") !== -1 && st.flac.size > 0, "track page flac parsed");
 
+  const searchHtml = '<table class="albumList"><tr><th></th><th>Album</th><th>Platform</th><th>Type</th><th>Year</th></tr>' +
+    '<tr><td class="albumIcon"><a href="/game-soundtracks/album/ocarina-2019"><img src="https://nu.vgmtreasurechest.com/soundtracks/ocarina-2019/thumbs_small/cover.jpg"></a></td>' +
+    '<td><a href="/game-soundtracks/album/ocarina-2019">Ocarina</a></td><td><a href="/game-soundtracks/nintendo-64">N64</a></td><td>Arrangement</td><td>2019</td></tr></table>';
+  const sr = sandbox.parseSearchRows(searchHtml, "https://downloads.khinsider.com/search?search=ocarina&type=album", "https://downloads.khinsider.com");
+  assert.strictEqual(sr.rows.length, 1, "search row parsed");
+  assert.strictEqual(sr.rows[0].slug, "ocarina-2019");
+  assert.strictEqual(sr.rows[0].cover, "https://nu.vgmtreasurechest.com/soundtracks/ocarina-2019/cover.jpg", "search row cover normalized");
+  const srArt = sandbox.coverArtworkUrls(sr.rows[0].cover);
+  assert(srArt.length === 1 && srArt[0].role === "cover" && srArt[0].url.indexOf("/thumbs_small/") === -1, "search artwork url normalized");
+
+  const squid = sandbox.squidAlbumItem({ title: "Ocarina", id: "/game-soundtracks/album/ocarina-2019", icon: "https://nu.vgmtreasurechest.com/soundtracks/ocarina-2019/thumbs_small/cover.jpg", year: 2019, albumType: "Arrangement" });
+  assert(squid && squid.artwork && squid.artwork.length === 1, "squid item maps icon to artwork");
+  assert.strictEqual(squid.artwork[0].url, "https://nu.vgmtreasurechest.com/soundtracks/ocarina-2019/cover.jpg", "squid artwork normalized");
+
   assert.strictEqual(sandbox.cleanFormatWords("  Song of Time MP3 "), "Song of Time", "cleanFormatWords strips mp3");
   assert.strictEqual(sandbox.cleanFormatWords("Title Theme flac"), "Title Theme", "cleanFormatWords strips flac");
 
@@ -268,6 +282,16 @@ async function live() {
     const r = await cat.find(CTX, q);
     assert(r.items.length <= q.limit, "find respects limit");
     assert(r.items.every((i) => { validateFields(i); return i.name.length > 0; }), "find items valid");
+    for (const it of r.items) {
+      if (it.artwork) {
+        assert(Array.isArray(it.artwork) && it.artwork.length > 0, "find artwork array");
+        assert(it.artwork[0].role === "cover" && it.artwork[0].url.indexOf("https://") === 0, "find artwork cover url");
+        assert(it.artwork[0].url.indexOf("/thumbs_small/") === -1, "find artwork normalized");
+      }
+    }
+    if (q.q === "zelda ocarina of time") {
+      assert(r.items.some((i) => i.artwork && i.artwork.length > 0), "search results include cover art");
+    }
     console.log("  catalog.find", JSON.stringify(q), "->", r.items.length, "items");
   }
 
@@ -290,6 +314,15 @@ async function live() {
   for (const feed of ["recent", "soundtracks", "gamerips"]) {
     const b = await cat.browse(CTX, { feed, limit: 3 });
     assert(b.items.length > 0, "browse feed non-empty: " + feed);
+    for (const it of b.items) {
+      if (it.artwork) {
+        assert(it.artwork[0].url.indexOf("https://") === 0, "browse artwork https");
+        assert(it.artwork[0].url.indexOf("/thumbs_small/") === -1, "browse artwork normalized");
+      }
+    }
+    if (feed === "recent") {
+      assert(b.items.some((i) => i.artwork && i.artwork.length > 0), "browse recent includes cover art");
+    }
     console.log("  browse", feed, "->", b.items.length, "items");
   }
 
