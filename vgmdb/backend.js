@@ -968,17 +968,27 @@ function buildAlbumItemFromPage(html, albumId, finalUrl, context) {
   platforms = dedupeStrings(platforms);
   var tags = dedupeStrings(splitTagValues(classification).concat(platforms));
   var artistLinks = credits.artistLinks || [];
-  var primaryArtists = artistLinks.filter(function (a) { return a.isComposer; });
-  if (!primaryArtists.length) primaryArtists = artistLinks.filter(function (a) { return a.isPerformer; });
-  if (!primaryArtists.length) primaryArtists = artistLinks.slice(0, 4);
   var seenArtist = {};
   var relations = [];
-  for (i = 0; i < primaryArtists.length; i++) {
-    var a = primaryArtists[i];
+  // Emit relations for ALL credited artists with their roles,
+  // instead of only primaryArtists capped at 12
+  for (var j = 0; j < artistLinks.length; j++) {
+    var a = artistLinks[j];
     if (!a || !a.id || seenArtist[a.id]) continue;
     seenArtist[a.id] = true;
+    // Determine kind from role
+    var kind = "album_artist";
+    if (/composer/i.test(a.role)) kind = "composer";
+    else if (/conductor/i.test(a.role)) kind = "conductor";
+    else if (/lyricist/i.test(a.role)) kind = "lyricist";
+    else if (/performer/i.test(a.role)) kind = "performer";
+    else if (/orchestra/i.test(a.role)) kind = "orchestra";
+    else if (/band/i.test(a.role)) kind = "band";
+    else if (/choir/i.test(a.role)) kind = "choir";
+    // ... more role mappings can be added
+    
     relations.push({
-      kind: "album_artist",
+      kind: kind,
       position: relations.length,
       target: {
         ref: { providerId: CATALOG_PROVIDER, type: "artist", nativeId: String(a.id) },
@@ -987,8 +997,8 @@ function buildAlbumItemFromPage(html, albumId, finalUrl, context) {
         ids: { vgmdbid: String(a.id) }
       }
     });
-    if (relations.length >= 12) break;
   }
+
 
   var fields = {};
   var albumArtist = dedupeStrings(relations.map(function (r) { return r.target ? r.target.name : ""; })).join(", ");

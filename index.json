@@ -26,13 +26,13 @@
     {
       "pluginId": "v.vgmdbplugin",
       "name": "VGMdb",
-      "version": "0.1.0",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.vgmdbplugin-0.1.0/v.vgmdbplugin-0.1.0.caye.zip",
-      "digest": "sha256:839fee54f38929459b95d48a44b479406dd57cfd741f9f439dfc802e416917f9",
+      "version": "0.1.1",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.vgmdbplugin-0.1.1/v.vgmdbplugin-0.1.1.caye.zip",
+      "digest": "sha256:aea90e693e06949aa96219ccc27f5e28a069ddb6643ab922dd4e3a91cf9adafa",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search and read video game album, track, and artist metadata from VGMdb.net.",
-      "notes": "Initial release: VGMdb catalog search and browse with cover art, rich album/track/artist metadata, staff and artist photos, and VGMdb connection and login tools.",
+      "notes": "Fix artist Discography: emit relations for all credited artists with role-based kinds (composer, performer, conductor, lyricist, etc.) instead of only 12 primaryArtists capped at album_artist. Now all albums appear in Discography for artists with any credit role.",
       "tags": [
         "music",
         "soundtracks",
