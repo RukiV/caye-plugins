@@ -48,6 +48,12 @@ PLUGINS = {
         "tags": ["torrents", "music", "movies", "downloads"],
         "capabilities": ["downloads", "tool"],
     },
+    "batcave": {
+        "dir": "batcave",
+        "expectedId": "v.batcaveplugin",
+        "tags": ["comics", "cbr", "cbz", "downloads"],
+        "capabilities": ["metadata", "downloads", "tool"],
+    },
 }
 
 DEFAULT_KEY_WSL = "/mnt/c/Users/v/.caye-keys/release.hex"

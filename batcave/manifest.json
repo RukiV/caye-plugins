@@ -1,0 +1,131 @@
+{
+  "id": "v.batcaveplugin",
+  "name": "Batcave.biz Comics",
+  "description": "Search, read, and download comics from batcave.biz.",
+  "publisher": "V's Extentions",
+  "version": "0.1.0",
+  "releaseNotes": "Initial release: Batcave.biz comics catalog, reader scraping, and challenge-based login.",
+  "license": "MIT",
+  "sdk": "^1.0.0",
+  "backend": "backend.js",
+  "resourceClass": "ordinary",
+  "dataVersion": 1,
+  "permissions": [
+    "http:*",
+    "cache",
+    "library.read"
+  ],
+  "connectionFields": [
+    {
+      "id": "siteUrl",
+      "label": "Batcave URL",
+      "kind": "url",
+      "required": false,
+      "default": "https://batcave.biz"
+    }
+  ],
+  "providers": [
+    {
+      "id": "v.batcaveplugin:catalog",
+      "name": "Batcave Catalog",
+      "methods": [
+        "catalog.spec",
+        "catalog.find",
+        "catalog.read",
+        "catalog.browse"
+      ],
+      "kinds": [
+        "caye.comic:issue"
+      ],
+      "connectionScopes": [
+        "server"
+      ],
+      "connectionGroup": "batcave",
+      "feeds": [
+        {
+          "id": "recent",
+          "name": "Recently added",
+          "kindIds": ["caye.comic:issue"]
+        },
+        {
+          "id": "categories",
+          "name": "Categories",
+          "kindIds": ["caye.comic:issue"]
+        }
+      ],
+      "filters": [
+        {
+          "key": "year"
+        },
+        {
+          "key": "sort",
+          "values": [
+            {
+              "id": "relevance",
+              "label": "Relevance"
+            },
+            {
+              "id": "name",
+              "label": "Name"
+            },
+            {
+              "id": "year",
+              "label": "Year"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "v.batcaveplugin:downloads",
+      "name": "Batcave Downloads",
+      "methods": [
+        "acquisition.find",
+        "acquisition.resolve"
+      ],
+      "kinds": [
+        "caye.comic:issue"
+      ],
+      "connectionScopes": [
+        "server"
+      ],
+      "connectionGroup": "batcave",
+      "smartFilters": [
+        "text",
+        "best"
+      ]
+    },
+    {
+      "id": "v.batcaveplugin:tools",
+      "name": "Batcave Tools",
+      "methods": [
+        "action.run"
+      ],
+      "kinds": [],
+      "connectionScopes": [
+        "server"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "v.batcaveplugin:login",
+      "name": "Log in to Batcave",
+      "providerId": "v.batcaveplugin:tools",
+      "target": "none",
+      "inputFields": [],
+      "resultFields": [],
+      "durable": false
+    },
+    {
+      "id": "v.batcaveplugin:check",
+      "name": "Check Batcave connection",
+      "providerId": "v.batcaveplugin:tools",
+      "target": "none",
+      "inputFields": [],
+      "resultFields": [],
+      "durable": false
+    }
+  ],
+  "kinds": []
+}

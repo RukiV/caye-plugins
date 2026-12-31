@@ -2,6 +2,29 @@
   "publisher": "V's Extentions",
   "releases": [
     {
+      "pluginId": "v.batcaveplugin",
+      "name": "Batcave.biz Comics",
+      "version": "0.1.0",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.1.0/v.batcaveplugin-0.1.0.caye.zip",
+      "digest": "sha256:a9d6908ddeeb21de0d9ee4b5464ea766ba87c078e991328c76b3ad43d25c0640",
+      "publisher": "V's Extentions",
+      "sdk": "^1.0.0",
+      "description": "Search, read, and download comics from batcave.biz.",
+      "notes": "Initial release: Batcave.biz comics catalog, reader scraping, and challenge-based login.",
+      "tags": [
+        "comics",
+        "cbr",
+        "cbz",
+        "downloads"
+      ],
+      "capabilities": [
+        "metadata",
+        "downloads",
+        "tool"
+      ],
+      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.batcaveplugin.svg"
+    },
+    {
       "pluginId": "v.khinsiderplugin",
       "name": "KHInsider Soundtracks",
       "version": "0.2.9",
