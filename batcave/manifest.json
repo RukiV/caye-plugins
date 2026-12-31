@@ -3,8 +3,8 @@
   "name": "Batcave.biz Comics",
   "description": "Search, read, and download comics from batcave.biz.",
   "publisher": "V's Extentions",
-  "version": "0.1.5",
-  "releaseNotes": "Fix 'Catalog didn't answer' by not re-throwing Cloudflare challenges in catalog methods. Return empty/partial results instead.",
+  "version": "0.2.0",
+  "releaseNotes": "Full reader overhaul: real /search and /comix parsing, window.__DATA__ chapter lists, SHA-256 proof-of-work page API, manga series/chapter kinds, and per-page image downloads. Solve the Batcave guard via the Login action first.",
   "license": "MIT",
   "sdk": "^1.0.0",
   "backend": "backend.js",
@@ -35,6 +35,7 @@
         "catalog.browse"
       ],
       "kinds": [
+        "caye.manga:manga",
         "caye.manga:chapter"
       ],
       "connectionScopes": [
@@ -44,33 +45,26 @@
       "feeds": [
         {
           "id": "recent",
-          "name": "Recently added",
-          "kindIds": ["caye.manga:chapter"]
+          "name": "Latest",
+          "kindIds": ["caye.manga:manga"]
         },
         {
-          "id": "categories",
-          "name": "Categories",
-          "kindIds": ["caye.manga:chapter"]
+          "id": "popular",
+          "name": "Popular",
+          "kindIds": ["caye.manga:manga"]
         }
       ],
       "filters": [
         {
-          "key": "year"
-        },
-        {
           "key": "sort",
           "values": [
             {
-              "id": "relevance",
-              "label": "Relevance"
+              "id": "newest",
+              "label": "Newest"
             },
             {
-              "id": "name",
-              "label": "Name"
-            },
-            {
-              "id": "year",
-              "label": "Year"
+              "id": "rating",
+              "label": "Top rated"
             }
           ]
         }
@@ -87,6 +81,7 @@
         "source.resolve"
       ],
       "kinds": [
+        "caye.manga:manga",
         "caye.manga:chapter"
       ],
       "connectionScopes": [
@@ -102,9 +97,7 @@
         "acquisition.find",
         "acquisition.resolve"
       ],
-      "kinds": [
-        "caye.manga:chapter"
-      ],
+      "kinds": [],
       "connectionScopes": [
         "server"
       ],
