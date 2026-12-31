@@ -7,8 +7,7 @@ const DEFAULT_BASE = "https://readcomicsonline.ru";
 const SERIES_KIND = "caye.manga:manga";
 const CHAPTER_KIND = "caye.manga:chapter";
 const HEADERS = {
-  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
-  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
   "Accept-Language": "en-US,en;q=0.9"
 };
 const PAGES_TTL = 21600;
@@ -515,6 +514,7 @@ function buildSeriesItem(comic) {
     name: comic.title || humanizeSlug(comic.slug),
     summary: comic.description || "",
     fields: fields,
+    state: "complete",
     childCount: comic.chapters.length,
     equivalents: [sourceRefFor("manga", comic.slug)]
   };
@@ -528,6 +528,7 @@ function buildChapterItem(ch) {
     kindId: CHAPTER_KIND,
     name: ch.name,
     fields: {},
+    state: "complete",
     equivalents: [sourceRefFor("chapter", ch.nativeId)]
   };
 }

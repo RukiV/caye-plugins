@@ -3,8 +3,8 @@
   "name": "Read Comics Online",
   "description": "Read DC, Marvel and other comics from readcomicsonline.ru in Caye's manga reader.",
   "publisher": "V's Extentions",
-  "version": "0.1.0",
-  "releaseNotes": "Initial release: search, browse latest/popular, chapter lists, and page-by-page reading from readcomicsonline.ru. If Cloudflare asks, run the Login action once.",
+  "version": "0.1.1",
+  "releaseNotes": "Fix Cloudflare login sharing: the Login/Check actions now use the same server connection as catalog and source so the passed check cookie is reused. Align HTTP headers with the host client and mark every item complete.",
   "license": "MIT",
   "sdk": "^1.0.0",
   "backend": "backend.js",
@@ -83,7 +83,8 @@
       "kinds": [],
       "connectionScopes": [
         "server"
-      ]
+      ],
+      "connectionGroup": "rco"
     }
   ],
   "actions": [
