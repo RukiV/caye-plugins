@@ -397,7 +397,7 @@ async function torrentOptionsFromResults(context, results, query, confirmed) {
     var r = results[i];
     // uri must be https for kind "direct"; dl.php serves the .torrent file
     var url = r.dlUrl || (base + DL_PATH + "?t=" + r.topicId);
-    if (!url) continue;
+    if (!url || url.indexOf("dl.php") === -1) continue;
 
     // For magnet preference, still use dl.php as uri (Caye rejects magnet: scheme for direct kind)
     // Store the magnet link in pageUrl when available
@@ -534,6 +534,20 @@ async function acquisitionResolve(context, input) {
     }
   }
   if (!url) url = "https://rutracker.org/forum/dl.php?t=0";
+
+  // Try to resolve the actual download URL by fetching dl.php with auth cookies
+  // so Caye's download manager gets a direct, fetchable URI
+  if (url.indexOf("dl.php") !== -1 || url.indexOf("rutracker.org/forum/dl") !== -1) {
+    try {
+      var cookies2 = await login(context);
+      var headers2 = Object.assign({}, HEADERS);
+      if (cookies2.length) headers2["Cookie"] = cookieHeaderValue(cookies2);
+      var res2 = await caye.http({ url: url, headers: headers2, timeoutMs: 15000 });
+      if (res2 && res2.url && res2.url !== url) {
+        url = res2.url;
+      }
+    } catch (e) {}
+  }
 
   if (!outId) {
     outId = await optionIdFor(fmt, url);

@@ -28,7 +28,7 @@
       "name": "RuTracker.org",
       "version": "0.1.0",
       "url": "https://github.com/RukiV/caye-plugins/releases/download/v.rutrackerplugin-0.1.0/v.rutrackerplugin-0.1.0.caye.zip",
-      "digest": "sha256:893a7e4f07cb1f5b1a77c5ad85970a6987ce80ddd555ddb81e8a1574868a723e",
+      "digest": "sha256:eefe979296a452e89fd975c8128a2d829da27954d7ef66b13cb18eca103c1cdd",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search and download torrents from RuTracker.org (requires login).",
