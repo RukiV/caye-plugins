@@ -3,8 +3,8 @@
   "name": "Batcave.biz Comics",
   "description": "Search, read, and download comics from batcave.biz.",
   "publisher": "V's Extentions",
-  "version": "0.1.1",
-  "releaseNotes": "Add source provider for Caye global search. Search comics from Caye's search bar, open reader streams, and list chapters as installments.",
+  "version": "0.1.2",
+  "releaseNotes": "Reclassify comics as manga (Caye has no comic category yet). Same scraping, reader, and download functionality.",
   "license": "MIT",
   "sdk": "^1.0.0",
   "backend": "backend.js",
@@ -35,7 +35,7 @@
         "catalog.browse"
       ],
       "kinds": [
-        "caye.comic:issue"
+        "caye.manga:issue"
       ],
       "connectionScopes": [
         "server"
@@ -45,12 +45,12 @@
         {
           "id": "recent",
           "name": "Recently added",
-          "kindIds": ["caye.comic:issue"]
+          "kindIds": ["caye.manga:issue"]
         },
         {
           "id": "categories",
           "name": "Categories",
-          "kindIds": ["caye.comic:issue"]
+          "kindIds": ["caye.manga:issue"]
         }
       ],
       "filters": [
@@ -87,7 +87,7 @@
         "source.resolve"
       ],
       "kinds": [
-        "caye.comic:issue"
+        "caye.manga:issue"
       ],
       "connectionScopes": [
         "server"
@@ -102,7 +102,7 @@
         "acquisition.resolve"
       ],
       "kinds": [
-        "caye.comic:issue"
+        "caye.manga:issue"
       ],
       "connectionScopes": [
         "server"

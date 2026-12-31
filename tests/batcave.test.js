@@ -196,7 +196,7 @@ async function main() {
     assertOk(spec.methods.indexOf("catalog.read") !== -1, "has catalog.read");
     assertOk(spec.methods.indexOf("catalog.browse") !== -1, "has catalog.browse");
     assertArray(spec.kinds);
-    assertOk(spec.kinds.indexOf("caye.comic:issue") !== -1, "has caye.comic:issue kind");
+    assertOk(spec.kinds.indexOf("caye.manga:issue") !== -1, "has caye.manga:issue kind");
   });
 
   await test("catalog.find {} returns empty items", async function () {
@@ -223,7 +223,7 @@ async function main() {
   await test("catalog.read with nativeId returns item", async function () {
     var res = await api.catalogRead(ctx, { ref: { providerId: "v.batcaveplugin:catalog", type: "issue", nativeId: "29442" }, details: [] });
     assertEqual(res.ref.nativeId, "29442");
-    assertOk(res.kindId === "caye.comic:issue", "kindId is comic:issue");
+    assertOk(res.kindId === "caye.manga:issue", "kindId is comic:issue");
   });
 
   await test("catalog.read with children detail returns children", async function () {

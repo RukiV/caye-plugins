@@ -5,8 +5,8 @@ const TOOLS_PROVIDER = "v.batcaveplugin:tools";
 const LOGIN_ACTION = "v.batcaveplugin:login";
 const CHECK_ACTION = "v.batcaveplugin:check";
 const DEFAULT_BASE = "https://batcave.biz";
-const ISSUE_KIND = "caye.comic:issue";
-const CHAPTER_KIND = "caye.comic:chapter";
+const ISSUE_KIND = "caye.manga:issue";
+const CHAPTER_KIND = "caye.manga:chapter";
 const SEARCH_PATH = "/?do=search&subaction=search&story=";
 const CATEGORY_PATH = "/ComicList/g=";
 const READER_PATH = "/reader/";
@@ -464,11 +464,11 @@ async function catalogFind(context, query) {
 
 function buildItem(comic) {
   var fields = {};
-  fields["caye.comic:issue"] = { kind: "text", text: comic.issueId };
-  fields["caye.comic:title"] = { kind: "text", text: comic.title };
-  if (comic.year) fields["caye.comic:year"] = { kind: "number", number: comic.year };
-  if (comic.description) fields["caye.comic:description"] = { kind: "text", text: comic.description };
-  if (comic.coverUrl) fields["caye.comic:coverUrl"] = { kind: "text", text: comic.coverUrl };
+  fields["caye.manga:issue"] = { kind: "text", text: comic.issueId };
+  fields["caye.manga:title"] = { kind: "text", text: comic.title };
+  if (comic.year) fields["caye.manga:year"] = { kind: "number", number: comic.year };
+  if (comic.description) fields["caye.manga:description"] = { kind: "text", text: comic.description };
+  if (comic.coverUrl) fields["caye.manga:coverUrl"] = { kind: "text", text: comic.coverUrl };
 
   var artwork = [];
   if (comic.coverUrl) {
@@ -519,11 +519,11 @@ async function catalogRead(context, input) {
   }
 
   var fields = {};
-  fields["caye.comic:issue"] = { kind: "text", text: comic.issueId };
-  fields["caye.comic:title"] = { kind: "text", text: comic.title };
-  if (comic.year) fields["caye.comic:year"] = { kind: "number", number: comic.year };
-  if (comic.description) fields["caye.comic:description"] = { kind: "text", text: comic.description };
-  if (comic.coverUrl) fields["caye.comic:coverUrl"] = { kind: "text", text: comic.coverUrl };
+  fields["caye.manga:issue"] = { kind: "text", text: comic.issueId };
+  fields["caye.manga:title"] = { kind: "text", text: comic.title };
+  if (comic.year) fields["caye.manga:year"] = { kind: "number", number: comic.year };
+  if (comic.description) fields["caye.manga:description"] = { kind: "text", text: comic.description };
+  if (comic.coverUrl) fields["caye.manga:coverUrl"] = { kind: "text", text: comic.coverUrl };
 
   var artwork = [];
   if (comic.coverUrl) {
@@ -542,8 +542,8 @@ async function catalogRead(context, input) {
         kindId: CHAPTER_KIND,
         name: c.name,
         fields: {
-          "caye.comic:chapter": { kind: "text", text: c.chapterId },
-          "caye.comic:chapterUrl": { kind: "text", text: c.url }
+          "caye.manga:chapter": { kind: "text", text: c.chapterId },
+          "caye.manga:chapterUrl": { kind: "text", text: c.url }
         }
       };
     });
