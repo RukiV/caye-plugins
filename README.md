@@ -4,7 +4,8 @@
 
 | Plugin | ID | Description | Source |
 | --- | --- | --- | --- |
-| **KHInsider Soundtracks** | Search, stream and download video game soundtracks in MP3 and FLAC from downloads.khinsider.com | [`khinsider/`](khinsider/) |
+| **KHInsider Soundtracks** | `v.khinsiderplugin` | Search, stream and download video game soundtracks in MP3 and FLAC from downloads.khinsider.com | [`khinsider/`](khinsider/) |
+| **VGMdb** | `v.vgmdbplugin` | Search and browse video game album, track, and artist metadata with covers from vgmdb.net | [`vgmdb/`](vgmdb/) |
 
 ## Install in Caye (recommended: repository install)
 
@@ -17,8 +18,8 @@ Installing from the repository gives you automatic update checks (Caye checks en
    ```
    (or the full URL `https://github.com/RukiV/caye-plugins`). Leave **Name** blank to use the default, and save.
 3. Make sure the repository is **enabled** (`Use RukiV/caye-plugins` toggle is on).
-4. Go to **Browse repositories**, find **KHInsider Soundtracks**, and click **Install**.
-5. Review and approve the requested permissions (`http:*`, `cache`, `library.read`).
+4. Go to **Browse repositories**, find **KHInsider Soundtracks** or **VGMdb**, and click **Install**.
+5. Review and approve the requested permissions (KHInsider: `http:*`, `cache`, `library.read`; VGMdb: `http:*`, `cache`).
 
 New versions will appear under **Plugins → Installed** (`Update`). If an update only changes code and keeps permissions and signer the same, you can enable **Automatic updates** for the plugin.
 
@@ -65,9 +66,22 @@ Download `v.khinsiderplugin-<version>.caye.zip` from the repository's [GitHub Re
 - **Search works but an exact song returns few results**: wrap extra context into the natural song title phrase — quoted exact-phrase search runs on track titles and ranks album context locally. Try a shorter distinctive phrase of the song title.
 - **Expected FLAC but got MP3**: that particular track may not have a FLAC on the CDN, or its FLAC HEAD check timed out. Preference `flac` is best-effort with automatic MP3 fallback.
 
+## VGMdb features
+
+- **Catalog search and browse**: search albums by title (with `sort` and `year` filters) and browse **Recently added albums** or **Albums A-Z**, with cover art on result cards as well as album pages.
+- **Rich metadata**: album catalog number, release date, format, publisher, classification, credits with staff and artist photos, artist relations, cover art, track list (discs, track numbers, durations), and artist pages with artist photos.
+- **Tools**: **Check VGMdb connection** health check and **Log in to VGMdb** (opens the interactive login flow for Cloudflare or session login). VGMdb is metadata-only and does not stream or download audio.
+
+### VGMdb permissions and notes
+
+- `http:*` — fetch HTML pages from `vgmdb.net` (Caye loads cover and artist image URLs from `media.vgm.io` itself).
+- `cache` — cache album/artist pages and search results to reduce request rate (repeat searches and album opens reuse cached pages). Pages containing NSFW placeholder artwork are never cached.
+- Normal page requests are spaced at least 3 seconds apart to respect VGMdb and Cloudflare limits. To show covers in search/feed lists and staff photos on album pages, Caye briefly fetches album/artist pages in parallel (4 at a time, 1-second spacing, results cached for 6 hours). Search and browse try to cover every result on the returned page, stopping further fetches after about 15 seconds if VGMdb responds slowly (remaining covers fill in from cache on later searches). The first search or album open for uncached entries can take a few extra seconds; subsequent views are served from cache.
+
 ## Documentation for developers
 
 - [`docs/khinsider-internals.md`](docs/khinsider-internals.md) — KHInsider HTML/player/CDN structure, packer unpacking, encoding, mirror API, and exact search/ranking formulas.
+- [`docs/vgmdb-internals.md`](docs/vgmdb-internals.md) — VGMdb HTML structure, selectors, endpoints, challenge handling, and caching rules.
 - [`docs/caye-extension-playbook.md`](docs/caye-extension-playbook.md) — Caye Goja sandbox rules, provider contracts, CLI usage on Windows/WSL, testing, Ed25519 signing, and repository publishing.
 
 ### Running tests locally

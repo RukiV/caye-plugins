@@ -35,7 +35,13 @@ PLUGINS = {
         "expectedId": "v.khinsiderplugin",
         "tags": ["music", "soundtracks", "vgm"],
         "capabilities": ["metadata", "source", "tool"],
-    }
+    },
+    "vgmdb": {
+        "dir": "vgmdb",
+        "expectedId": "v.vgmdbplugin",
+        "tags": ["music", "soundtracks", "vgm", "metadata"],
+        "capabilities": ["metadata", "tool"],
+    },
 }
 
 DEFAULT_KEY_WSL = "/mnt/c/Users/v/.caye-keys/release.hex"
