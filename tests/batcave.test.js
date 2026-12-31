@@ -196,7 +196,7 @@ async function main() {
     assertOk(spec.methods.indexOf("catalog.read") !== -1, "has catalog.read");
     assertOk(spec.methods.indexOf("catalog.browse") !== -1, "has catalog.browse");
     assertArray(spec.kinds);
-    assertOk(spec.kinds.indexOf("caye.manga:issue") !== -1, "has caye.manga:issue kind");
+    assertOk(spec.kinds.indexOf("caye.manga:chapter") !== -1, "has caye.manga:chapter kind");
   });
 
   await test("catalog.find {} returns empty items", async function () {
@@ -221,13 +221,13 @@ async function main() {
   });
 
   await test("catalog.read with nativeId returns item", async function () {
-    var res = await api.catalogRead(ctx, { ref: { providerId: "v.batcaveplugin:catalog", type: "issue", nativeId: "29442" }, details: [] });
+    var res = await api.catalogRead(ctx, { ref: { providerId: "v.batcaveplugin:catalog", type: "chapter", nativeId: "29442" }, details: [] });
     assertEqual(res.ref.nativeId, "29442");
-    assertOk(res.kindId === "caye.manga:issue", "kindId is comic:issue");
+    assertOk(res.kindId === "caye.manga:chapter", "kindId is comic:issue");
   });
 
   await test("catalog.read with children detail returns children", async function () {
-    var res = await api.catalogRead(ctx, { ref: { providerId: "v.batcaveplugin:catalog", type: "issue", nativeId: "29442" }, details: ["children"] });
+    var res = await api.catalogRead(ctx, { ref: { providerId: "v.batcaveplugin:catalog", type: "chapter", nativeId: "29442" }, details: ["children"] });
     assertOk(res.childCount >= 0, "has childCount");
   });
 
@@ -277,7 +277,7 @@ async function main() {
   });
 
   await test("source.read with nativeId returns item", async function () {
-    var res = await api.sourceRead(ctx, { providerId: "v.batcaveplugin:source", type: "issue", nativeId: "29442" });
+    var res = await api.sourceRead(ctx, { providerId: "v.batcaveplugin:source", type: "chapter", nativeId: "29442" });
     assertOk(res.ref, "has ref");
     assertEqual(res.ref.providerId, "v.batcaveplugin:source", "ref providerId is source");
     assertOk(res.name, "has name");
@@ -292,7 +292,7 @@ async function main() {
   });
 
   await test("source.list with nativeId returns installments", async function () {
-    var res = await api.sourceList(ctx, { providerId: "v.batcaveplugin:source", type: "issue", nativeId: "29442" });
+    var res = await api.sourceList(ctx, { providerId: "v.batcaveplugin:source", type: "chapter", nativeId: "29442" });
     assertArray(res.installments);
     assertOk(res.choices, "has choices");
     assertArray(res.choices.quality, "choices.quality is array");
@@ -309,13 +309,12 @@ async function main() {
     assertEqual(res.state, "missing");
   });
 
-  await test("source.find with nativeId returns skeleton", async function () {
-    var res = await api.sourceFind(ctx, { providerId: "v.batcaveplugin:source", type: "issue", nativeId: "29442" });
+  await test("source.find with nativeId returns pages", async function () {
+    var res = await api.sourceFind(ctx, { providerId: "v.batcaveplugin:source", type: "chapter", nativeId: "29442" });
     assertArray(res.items);
     assertEqual(res.state, "complete");
-    assertOk(res.items[0].id === "cbz", "id is cbz");
-    assertOk(res.items[0].container === "cbz", "container is cbz");
-    assertOk(res.items[0].choices.quality === "cbz", "choices.quality is cbz");
+    assertOk(res.items[0].capabilities.indexOf("pages") !== -1, "capabilities includes pages");
+    assertArray(res.items[0].pages, "has pages array");
   });
 
   await test("source.resolve {} returns valid source", async function () {
@@ -323,14 +322,13 @@ async function main() {
     assertOk(res.id, "has id");
     assertOk(res.id.length <= 200, "id <= 200 chars");
     assertOk(res.handle, "has handle");
-    assertEqual(res.container, "cbz", "container is cbz");
-    assertEqual(res.choices.quality, "cbz", "choices.quality is cbz");
+    assertOk(res.capabilities.indexOf("pages") !== -1, "capabilities includes pages");
   });
 
   await test("source.resolve with ref echoes id", async function () {
-    var res = await api.sourceResolve(ctx, { ref: { providerId: "v.batcaveplugin:source", type: "issue", nativeId: "29442" }, sourceId: "cbz" });
+    var res = await api.sourceResolve(ctx, { ref: { providerId: "v.batcaveplugin:source", type: "chapter", nativeId: "29442" }, sourceId: "pages" });
     assertOk(res.id, "has id");
-    assertEqual(res.id, "cbz", "id matches sourceId");
+    assertEqual(res.id, "pages", "id matches sourceId");
   });
 
   await test("acquisition.find {} returns empty items", async function () {

@@ -5,7 +5,7 @@ const TOOLS_PROVIDER = "v.batcaveplugin:tools";
 const LOGIN_ACTION = "v.batcaveplugin:login";
 const CHECK_ACTION = "v.batcaveplugin:check";
 const DEFAULT_BASE = "https://batcave.biz";
-const ISSUE_KIND = "caye.manga:issue";
+const ISSUE_KIND = "caye.manga:chapter";
 const CHAPTER_KIND = "caye.manga:chapter";
 const SEARCH_PATH = "/?do=search&subaction=search&story=";
 const CATEGORY_PATH = "/ComicList/g=";
@@ -123,7 +123,7 @@ function sourceRefFor(type, nativeId) {
 function sourceSkeleton(format, expiresAt) {
   return {
     id: format,
-    capabilities: ["image"],
+    capabilities: ["pages"],
     origin: "http",
     expiresAt: expiresAt,
     tracks: [{ id: "image", kind: "image", language: "und", codec: format, label: format === "cbz" ? "CBZ" : "Reader" }],
@@ -464,7 +464,7 @@ async function catalogFind(context, query) {
 
 function buildItem(comic) {
   var fields = {};
-  fields["caye.manga:issue"] = { kind: "text", text: comic.issueId };
+  fields["caye.manga:chapter"] = { kind: "text", text: comic.issueId };
   fields["caye.manga:title"] = { kind: "text", text: comic.title };
   if (comic.year) fields["caye.manga:year"] = { kind: "number", number: comic.year };
   if (comic.description) fields["caye.manga:description"] = { kind: "text", text: comic.description };
@@ -519,7 +519,7 @@ async function catalogRead(context, input) {
   }
 
   var fields = {};
-  fields["caye.manga:issue"] = { kind: "text", text: comic.issueId };
+  fields["caye.manga:chapter"] = { kind: "text", text: comic.issueId };
   fields["caye.manga:title"] = { kind: "text", text: comic.title };
   if (comic.year) fields["caye.manga:year"] = { kind: "number", number: comic.year };
   if (comic.description) fields["caye.manga:description"] = { kind: "text", text: comic.description };
@@ -754,7 +754,7 @@ async function actionRun(context, input) {
 
 async function sourceSearch(context, query) {
   query = query || {};
-  var q = (query.q || query.text) ? String(query.q || query.text).trim() : "";
+  var q = query.q ? String(query.q).trim() : "";
   if (!q) return { items: [], nextCursor: "", state: "complete" };
   var limit = query.limit ? Math.min(Math.max(query.limit, 1), 200) : 20;
   try {
@@ -819,17 +819,40 @@ async function sourceFind(context, ref) {
   if (!rawId) {
     return { items: [], state: "missing" };
   }
-  var expiresAt = futureIso(15);
-  return {
-    items: [sourceSkeleton("cbz", expiresAt)],
-    state: "complete"
-  };
+  try {
+    var comic = await fetchComic(context, rawId);
+    var pages = comic.chapters.map(function (c, idx) {
+      return { id: String(idx + 1), name: c.name || ("Page " + (idx + 1)) };
+    });
+    if (pages.length === 0) pages = [{ id: "1", name: "Page 1" }];
+    var expiresAt = futureIso(15);
+    return {
+      items: [{
+        id: "pages",
+        capabilities: ["pages"],
+        origin: "http",
+        expiresAt: expiresAt,
+        tracks: [],
+        ranges: [],
+        pages: pages
+      }],
+      state: "complete"
+    };
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    var expiresAt = futureIso(15);
+    return {
+      items: [sourceSkeleton("cbz", expiresAt)],
+      state: "complete"
+    };
+  }
 }
 
 async function sourceResolve(context, input) {
   input = input || {};
   var ref = input.ref || {};
   var rawId = String(ref.nativeId || "");
+  var pageId = input.pageId ? String(input.pageId) : "";
   if (!rawId) {
     var probeFormat = "cbz";
     var probeHandleRes = await caye.http({ url: baseUrl(context) + "/", mode: "handle", timeoutMs: 15000 });
@@ -843,11 +866,11 @@ async function sourceResolve(context, input) {
     else if (phExpTime > Date.now() + 23 * 3600 * 1000) phExp = new Date(Date.now() + 23 * 3600 * 1000).toISOString();
     var out = {
       id: String((input && input.sourceId) || probeFormat),
-      capabilities: ["image"],
+      capabilities: ["pages"],
       origin: "http",
       expiresAt: phExp,
       handle: ph,
-      tracks: [{ id: "image", kind: "image", language: "und", codec: probeFormat, label: "CBZ" }],
+      tracks: [],
       ranges: [],
       container: probeFormat,
       choices: { quality: probeFormat }
@@ -857,7 +880,17 @@ async function sourceResolve(context, input) {
   }
   try {
     var comic = await fetchComic(context, rawId);
-    var url = comic.chapters && comic.chapters[0] ? comic.chapters[0].url : baseUrl(context) + "/" + rawId + "-unknown.html";
+    var url = baseUrl(context) + "/" + rawId + "-unknown.html";
+    if (pageId && comic.chapters && comic.chapters.length > 0) {
+      var idx = parseInt(pageId, 10) - 1;
+      if (idx >= 0 && idx < comic.chapters.length) {
+        url = comic.chapters[idx].url;
+      } else {
+        url = comic.chapters[0].url;
+      }
+    } else if (comic.chapters && comic.chapters[0]) {
+      url = comic.chapters[0].url;
+    }
     var res = await caye.http({ url: url, mode: "handle", timeoutMs: 30000 });
     if (!res || !res.handle) {
       throw { code: "unavailable", message: "Could not open stream handle." };
@@ -867,15 +900,15 @@ async function sourceResolve(context, input) {
     if (!isFinite(expTime) || expTime <= Date.now() + 1000) exp = futureIso(30);
     else if (expTime > Date.now() + 23 * 3600 * 1000) exp = new Date(Date.now() + 23 * 3600 * 1000).toISOString();
     var out = {
-      id: String((input && input.sourceId) || "cbz"),
-      capabilities: ["image"],
+      id: String((input && input.sourceId) || "pages"),
+      capabilities: ["pages"],
       origin: "http",
       expiresAt: exp,
       handle: res.handle,
-      tracks: [{ id: "image", kind: "image", language: "und", codec: "cbz", label: "CBZ" }],
+      tracks: [],
       ranges: [],
-      container: "cbz",
-      choices: { quality: "cbz" }
+      container: "pages",
+      choices: { quality: "pages" }
     };
     if (res.handle.size > 0 && isFinite(res.handle.size)) out.size = Math.round(res.handle.size);
     return out;

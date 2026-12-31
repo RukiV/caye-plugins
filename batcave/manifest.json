@@ -3,8 +3,8 @@
   "name": "Batcave.biz Comics",
   "description": "Search, read, and download comics from batcave.biz.",
   "publisher": "V's Extentions",
-  "version": "0.1.3",
-  "releaseNotes": "Fix source.search to handle both q and text parameters (Caye sends text).",
+  "version": "0.1.4",
+  "releaseNotes": "Switch to caye.manga:chapter kind with pages capability. Add requiresConnection, pages array in source.find, pageId handling in source.resolve.",
   "license": "MIT",
   "sdk": "^1.0.0",
   "backend": "backend.js",
@@ -35,7 +35,7 @@
         "catalog.browse"
       ],
       "kinds": [
-        "caye.manga:issue"
+        "caye.manga:chapter"
       ],
       "connectionScopes": [
         "server"
@@ -45,12 +45,12 @@
         {
           "id": "recent",
           "name": "Recently added",
-          "kindIds": ["caye.manga:issue"]
+          "kindIds": ["caye.manga:chapter"]
         },
         {
           "id": "categories",
           "name": "Categories",
-          "kindIds": ["caye.manga:issue"]
+          "kindIds": ["caye.manga:chapter"]
         }
       ],
       "filters": [
@@ -87,12 +87,13 @@
         "source.resolve"
       ],
       "kinds": [
-        "caye.manga:issue"
+        "caye.manga:chapter"
       ],
       "connectionScopes": [
         "server"
       ],
-      "connectionGroup": "batcave"
+      "connectionGroup": "batcave",
+      "requiresConnection": true
     },
     {
       "id": "v.batcaveplugin:downloads",
@@ -102,7 +103,7 @@
         "acquisition.resolve"
       ],
       "kinds": [
-        "caye.manga:issue"
+        "caye.manga:chapter"
       ],
       "connectionScopes": [
         "server"
