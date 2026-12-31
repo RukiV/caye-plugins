@@ -3,8 +3,8 @@
   "name": "RuTracker.org",
   "description": "Search and download torrents from RuTracker.org (requires login).",
   "publisher": "V's Extentions",
-  "version": "0.1.3",
-  "releaseNotes": "Fix: use Caye's native cookie/challenge handler instead of manual credentials. Throw challenge error so Caye opens a browser window for Cloudflare verification and saves session cookies automatically.",
+  "version": "0.1.4",
+  "releaseNotes": "Fix: use text search only (remove best/smart filter) for better download matching.",
   "license": "MIT",
   "sdk": "^1.0.0",
   "backend": "backend.js",
@@ -55,8 +55,7 @@
       ],
       "connectionGroup": "rutracker",
       "smartFilters": [
-        "text",
-        "best"
+        "text"
       ]
     },
     {
