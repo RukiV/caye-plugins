@@ -61,6 +61,9 @@ function fixtureResponse(url, opts) {
   if (/dl\.php/i.test(u)) {
     return { status: 200, headers: {}, body: "torrent binary", url: u };
   }
+  if (/index\.php/i.test(u)) {
+    return { status: 200, headers: {}, body: "<html>ok</html>", url: u };
+  }
   return { status: 200, headers: {}, body: "", url: u };
 }
 
@@ -68,7 +71,7 @@ function makeContext(overrides) {
   var config = overrides && overrides.config ? overrides.config : {};
   var shared = overrides && overrides.shared ? overrides.shared : {};
   return {
-    config: config,
+    config: Object.assign({ cookies: "cf_clearance=test123; bb_session=abc456", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36" }, config),
     shared: shared,
     http: function (opts) { return fixtureResponse(opts.url, opts); },
     cache: {
@@ -279,12 +282,12 @@ async function main() {
     }
   });
 
-  await test("login failure returns partial", async function () {
-    mockState.mode = "login-fail";
-    var badCtx = makeContext({ config: { username: "u", password: "p", siteUrl: "https://rutracker.org" }, shared: {} });
+  await test("challenge returns partial", async function () {
+    mockState.mode = "challenge";
+    var badCtx = makeContext({ config: { cookies: "cf_clearance=bad; bb_session=bad", siteUrl: "https://rutracker.org" }, shared: {} });
     var badApi = loadBackend(badCtx);
     var res = await badApi.acquisitionFind(badCtx, { text: "Nier", limit: 5 });
-    assertOk(res.state === "partial", "state is partial on login failure");
+    assertOk(res.state === "partial", "state is partial on challenge");
     assertArray(res.items);
     mockState.mode = "fixtures";
   });

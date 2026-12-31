@@ -8,11 +8,16 @@ const LOGIN_PATH = "/forum/login.php";
 const TRACKER_PATH = "/forum/tracker.php";
 const TOPIC_PATH = "/forum/viewtopic.php";
 const DL_PATH = "/forum/dl.php";
-const HEADERS = {
-  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
-  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-  "Accept-Language": "en-US,en;q=0.9"
-};
+function headersFor(context) {
+  var cfg = (context && context.config) || {};
+  var shared = (context && context.shared) || {};
+  var ua = cfg.userAgent || shared.userAgent || "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36";
+  return {
+    "User-Agent": ua,
+    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-US,en;q=0.9"
+  };
+}
 const CACHE_TTL = 900;
 const SESSION_TTL = 604800;
 const ACQ_METHODS = ["acquisition.find", "acquisition.resolve"];
@@ -194,49 +199,86 @@ function cookieHeaderValue(cookieJar) {
   return parts.join("; ");
 }
 
-async function login(context) {
+async function getSession(context) {
   var base = baseUrl(context);
   var cfg = (context && context.config) || {};
   var shared = (context && context.shared) || {};
-  var username = cfg.username || shared.username || "";
-  var password = cfg.password || shared.password || "";
-  if (!username || !password) throw { code: "unavailable", message: "RuTracker credentials not configured." };
+  var cookiesRaw = cfg.cookies || shared.cookies || "";
+  if (!cookiesRaw) throw { code: "unavailable", message: "RuTracker cookies not configured. Export cf_clearance and bb_session from your browser." };
 
-  var credHash = shortHash(username + ":" + password);
+  var credHash = shortHash(cookiesRaw);
   var cacheKey = "rt:session:" + credHash;
   var cached = cacheGetJson(cacheKey);
   if (cached && cached.cookies && cached.expiresAt && Date.now() < cached.expiresAt) {
     return cached.cookies;
   }
 
-  var loginUrl = base + LOGIN_PATH;
-  var body = "login_username=" + encodeURIComponent(username) + "&login_password=" + encodeURIComponent(password) + "&login=" + encodeURIComponent("\u0412\u0445\u043e\u0434");
-  var res = await caye.http({
-    url: loginUrl,
-    method: "POST",
-    headers: Object.assign({}, HEADERS, { "Content-Type": "application/x-www-form-urlencoded", "Referer": base + "/" }),
-    body: body,
-    timeoutMs: 15000
-  });
-
-  var cookies = parseSetCookieHeaders(res.headers || {});
-  var isLoggedIn = false;
-  if (res.status >= 200 && res.status < 300) {
-    var bodyText = res.body || "";
-    isLoggedIn = bodyText.indexOf("login") === -1 || cookies.length > 0;
+  // Parse cookies from various formats:
+  // 1. "name=value; name2=value2" (cookie header format)
+  // 2. Netscape cookies.txt format (tab-separated)
+  // 3. JSON array of {name, value} objects
+  var cookies = [];
+  var trimmed = cookiesRaw.trim();
+  if (trimmed.charAt(0) === "[") {
+    try {
+      var arr = JSON.parse(trimmed);
+      for (var i = 0; i < arr.length; i++) {
+        if (arr[i].name && arr[i].value) cookies.push({ name: arr[i].name, value: arr[i].value });
+      }
+    } catch (e) {}
+  } else if (trimmed.indexOf("\t") !== -1 || trimmed.indexOf("\t") !== -1) {
+    // Netscape format: domain\tflag\tpath\tsecure\texpiry\tname\tvalue
+    var lines = trimmed.split(/\r?\n/);
+    for (var i = 0; i < lines.length; i++) {
+      var parts = lines[i].split("\t");
+      if (parts.length >= 7) {
+        cookies.push({ name: parts[5], value: parts[6] });
+      }
+    }
+  } else {
+    // Cookie header format: "name=value; name2=value2"
+    var pairs = trimmed.split(";");
+    for (var i = 0; i < pairs.length; i++) {
+      var eq = pairs[i].indexOf("=");
+      if (eq !== -1) {
+        var name = pairs[i].slice(0, eq).trim();
+        var value = pairs[i].slice(eq + 1).trim();
+        if (name && value) cookies.push({ name: name, value: value });
+      }
+    }
   }
-  if (!isLoggedIn && cookies.length === 0) {
-    throw { code: "unavailable", message: "RuTracker login failed." };
+
+  if (cookies.length === 0) {
+    throw { code: "unavailable", message: "Could not parse cookies. Paste cf_clearance and bb_session from your browser." };
   }
 
-  var expiresAt = Date.now() + SESSION_TTL * 1000;
-  await cacheSetJson(cacheKey, { cookies: cookies, expiresAt: expiresAt }, SESSION_TTL);
+  // Validate cookies by making a test request
+  var testUrl = base + "/forum/index.php";
+  var headers = Object.assign({}, headersFor(context));
+  headers["Cookie"] = cookieHeaderValue(cookies);
+  var res = await caye.http({ url: testUrl, headers: headers, timeoutMs: 15000 });
+  if (res.status === 403 || isChallenge(res)) {
+    throw { code: "unavailable", message: "Cloudflare challenge failed. Refresh cf_clearance cookie from your browser (expires ~30 min)." };
+  }
+
+  var expiresAt = Date.now() + 1800 * 1000; // 30 min (cf_clearance TTL)
+  await cacheSetJson(cacheKey, { cookies: cookies, expiresAt: expiresAt }, 1800);
   return cookies;
 }
 
+function isChallenge(res) {
+  if (!res) return false;
+  if (res.headers) {
+    var cf = res.headers["cf-mitigated"] || res.headers["CF-Mitigated"] || "";
+    if (String(cf).toLowerCase().indexOf("challenge") !== -1) return true;
+  }
+  var body = String(res.body || "").toLowerCase();
+  return body.indexOf("just a moment") !== -1 || body.indexOf("cf-challenge") !== -1 || body.indexOf("checking your browser") !== -1;
+}
+
 async function getPageWithSession(context, url, referer) {
-  var cookies = await login(context);
-  var headers = Object.assign({}, HEADERS);
+  var cookies = await getSession(context);
+  var headers = Object.assign({}, headersFor(context));
   if (cookies.length) headers["Cookie"] = cookieHeaderValue(cookies);
   if (referer) headers["Referer"] = referer;
   return await caye.http({ url: url, headers: headers, timeoutMs: 15000 });
@@ -362,9 +404,9 @@ async function searchTorrents(context, text) {
   var base = baseUrl(context);
   var url = base + TRACKER_PATH + "?nm=" + encodeURIComponent(text);
   var res = await getPageWithSession(context, url, base + "/");
-  if (res.status >= 300 || isLoginPage(res.body)) {
-    var cookies = await login(context);
-    var headers = Object.assign({}, HEADERS);
+  if (res.status >= 300 || isLoginPage(res.body) || isChallenge(res)) {
+    var cookies = await getSession(context);
+    var headers = Object.assign({}, headersFor(context));
     if (cookies.length) headers["Cookie"] = cookieHeaderValue(cookies);
     headers["Referer"] = base + "/";
     res = await caye.http({ url: url, headers: headers, timeoutMs: 15000 });
@@ -376,9 +418,9 @@ async function fetchTopicInfo(context, topicId) {
   var base = baseUrl(context);
   var url = base + TOPIC_PATH + "?t=" + topicId;
   var res = await getPageWithSession(context, url, base + "/");
-  if (res.status >= 300 || isLoginPage(res.body)) {
-    var cookies = await login(context);
-    var headers = Object.assign({}, HEADERS);
+  if (res.status >= 300 || isLoginPage(res.body) || isChallenge(res)) {
+    var cookies = await getSession(context);
+    var headers = Object.assign({}, headersFor(context));
     if (cookies.length) headers["Cookie"] = cookieHeaderValue(cookies);
     headers["Referer"] = base + "/";
     res = await caye.http({ url: url, headers: headers, timeoutMs: 15000 });
@@ -523,8 +565,8 @@ async function acquisitionResolve(context, input) {
   }
 
   if (!url) {
-    var cookies = await login(context);
-    var headers = Object.assign({}, HEADERS);
+    var cookies = await getSession(context);
+    var headers = Object.assign({}, headersFor(context));
     if (cookies.length) headers["Cookie"] = cookieHeaderValue(cookies);
     try {
       var res = await caye.http({ url: optionId, headers: headers, timeoutMs: 15000 });
@@ -539,8 +581,8 @@ async function acquisitionResolve(context, input) {
   // so Caye's download manager gets a direct, fetchable URI
   if (url.indexOf("dl.php") !== -1 || url.indexOf("rutracker.org/forum/dl") !== -1) {
     try {
-      var cookies2 = await login(context);
-      var headers2 = Object.assign({}, HEADERS);
+       var cookies2 = await getSession(context);
+      var headers2 = Object.assign({}, headersFor(context));
       if (cookies2.length) headers2["Cookie"] = cookieHeaderValue(cookies2);
       var res2 = await caye.http({ url: url, headers: headers2, timeoutMs: 15000 });
       if (res2 && res2.url && res2.url !== url) {
@@ -576,7 +618,7 @@ async function actionRun(context, input) {
     return { kind: "text", text: "Unknown action." };
   }
   try {
-    await login(context);
+    await getSession(context);
     return { kind: "text", text: "RuTracker connection OK." };
   } catch (e) {
     return { kind: "text", text: "RuTracker connection failed: " + String(e.message || e) };
