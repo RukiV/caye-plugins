@@ -3,8 +3,8 @@
   "name": "Batcave.biz Comics",
   "description": "Search, read, and download comics from batcave.biz.",
   "publisher": "V's Extentions",
-  "version": "0.2.1",
-  "releaseNotes": "Fix Cloudflare/guard login sharing: Login/Check actions now share the catalog/downloads server connection so the passed-check cookie is reused. Align HTTP headers with the host client and mark every item complete.",
+  "version": "0.3.0",
+  "releaseNotes": "Batcave is now read-only like Read Comics Online: removed the download provider and focused on catalog + page reader. Comic detail returns a schema-safe series Item; chapters and pages come from the source provider. Cover URLs secured and fields clamped.",
   "license": "MIT",
   "sdk": "^1.0.0",
   "backend": "backend.js",
@@ -89,23 +89,6 @@
       ],
       "connectionGroup": "batcave",
       "requiresConnection": true
-    },
-    {
-      "id": "v.batcaveplugin:downloads",
-      "name": "Batcave Downloads",
-      "methods": [
-        "acquisition.find",
-        "acquisition.resolve"
-      ],
-      "kinds": [],
-      "connectionScopes": [
-        "server"
-      ],
-      "connectionGroup": "batcave",
-      "smartFilters": [
-        "text",
-        "best"
-      ]
     },
     {
       "id": "v.batcaveplugin:tools",

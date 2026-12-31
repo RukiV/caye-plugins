@@ -1,6 +1,5 @@
 const CATALOG_PROVIDER = "v.batcaveplugin:catalog";
 const SOURCE_PROVIDER = "v.batcaveplugin:source";
-const ACQUISITION_PROVIDER = "v.batcaveplugin:downloads";
 const TOOLS_PROVIDER = "v.batcaveplugin:tools";
 const LOGIN_ACTION = "v.batcaveplugin:login";
 const CHECK_ACTION = "v.batcaveplugin:check";
@@ -57,6 +56,25 @@ function sanitizeFileName(name) {
 
 function safePathPart(name) {
   return sanitizeFileName(name).replace(/\.+$/g, "").slice(0, 100);
+}
+
+function clip(value, max) {
+  var s = String(value == null ? "" : value);
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+function artworkFor(url) {
+  var u = String(url || "").trim();
+  if (!u) return null;
+  if (u.indexOf("http://") === 0 && u.indexOf("127.0.0.1") === -1 && u.indexOf("localhost") === -1) {
+    u = "https://" + u.slice(7);
+  }
+  if (u.indexOf("//") === 0) u = "https:" + u;
+  var mediaType = /\.png(?:\?|$)/i.test(u) ? "image/png"
+    : /\.webp(?:\?|$)/i.test(u) ? "image/webp"
+    : /\.gif(?:\?|$)/i.test(u) ? "image/gif"
+    : "image/jpeg";
+  return { role: "cover", mediaType: mediaType, url: u };
 }
 
 function shortHash(str) {
@@ -613,16 +631,17 @@ function buildSeriesItem(comic) {
   var fields = {};
   if (comic.year) fields["caye.manga:year"] = { kind: "number", number: comic.year };
   var artwork = [];
-  if (comic.coverUrl) artwork.push({ role: "cover", mediaType: "image/jpeg", url: comic.coverUrl });
+  var cover = artworkFor(comic.coverUrl);
+  if (cover) artwork.push(cover);
   var item = {
-    ref: { providerId: CATALOG_PROVIDER, type: "manga", nativeId: comic.stem },
+    ref: { providerId: CATALOG_PROVIDER, type: "manga", nativeId: clip(comic.stem, 200) },
     kindId: SERIES_KIND,
-    name: comic.title || comic.stem,
-    summary: comic.description || "",
+    name: clip(comic.title || comic.stem, 500),
+    summary: clip(comic.description || "", 60000),
     fields: fields,
     state: "complete",
-    childCount: comic.chapters.length,
-    equivalents: [sourceRefFor("manga", comic.stem)]
+    childCount: Array.isArray(comic.chapters) ? comic.chapters.length : 0,
+    equivalents: [sourceRefFor("manga", clip(comic.stem, 200))]
   };
   if (artwork.length) item.artwork = artwork;
   return item;
@@ -703,20 +722,15 @@ async function catalogBrowse(context, query) {
 
 async function catalogRead(context, query) {
   query = query || {};
-  var nativeId = String(query.nativeId || "").trim();
-  var details = query.details || [];
+  var nativeId = clip(String(query.nativeId || "").trim(), 200);
   var emptyRef = { providerId: CATALOG_PROVIDER, type: "manga", nativeId: "unknown" };
   if (!nativeId) {
-    return { ref: emptyRef, kindId: SERIES_KIND, name: "Unknown", fields: {}, childCount: 0 };
+    return { ref: emptyRef, kindId: SERIES_KIND, name: "Unknown", fields: {}, state: "complete", childCount: 0 };
   }
   try {
     var comic = await fetchComic(context, nativeId);
     var item = buildSeriesItem(comic);
     item.ref = { providerId: CATALOG_PROVIDER, type: query.type || "manga", nativeId: nativeId };
-    if (details.indexOf("children") !== -1) {
-      item.children = comic.chapters.map(function (ch) { return buildChapterItem(comic.stem, ch); });
-    }
-    item.childCount = comic.chapters.length;
     return item;
   } catch (e) {
     if (e && e.code === "challenge") throw e;
@@ -725,6 +739,7 @@ async function catalogRead(context, query) {
       kindId: SERIES_KIND,
       name: "Unknown",
       fields: {},
+      state: "complete",
       childCount: 0
     };
   }
@@ -766,17 +781,20 @@ async function sourceRead(context, ref) {
 
 async function sourceList(context, ref) {
   ref = ref || {};
-  var nativeId = String(ref.nativeId || "").trim();
+  var rawId = String(ref.nativeId || "").trim();
   var choices = { quality: [{ id: "pages", label: "Pages" }] };
-  if (!nativeId) return { installments: [], choices: choices };
+  if (!rawId) return { installments: [], choices: choices };
+  var chapterRef = parseChapterNativeId(rawId);
+  var slug = chapterRef ? chapterRef.stem : rawId;
   try {
-    var comic = await fetchComic(context, nativeId);
+    var comic = await fetchComic(context, slug);
     var installments = comic.chapters.map(function (ch) {
-      return {
-        number: ch.number || undefined,
-        name: ch.title || ("Chapter " + ch.id),
-        ref: sourceRefFor("chapter", buildChapterNativeId(comic.stem, ch))
+      var inst = {
+        name: clip(ch.title || ("Chapter " + ch.id), 500),
+        ref: sourceRefFor("chapter", clip(buildChapterNativeId(comic.stem, ch), 200))
       };
+      if (ch.number > 0 && isFinite(ch.number)) inst.number = ch.number;
+      return inst;
     });
     return { installments: installments, choices: choices };
   } catch (e) {
@@ -859,186 +877,6 @@ async function sourceResolve(context, input) {
   };
 }
 
-// ---------- Downloads ----------
-
-function buildDirectOption(params) {
-  var opt = {
-    id: params.id,
-    name: params.name,
-    kind: "direct",
-    uri: params.url,
-    files: [{
-      id: "0",
-      name: params.fileName,
-      path: params.folder ? params.folder + "/" + params.fileName : params.fileName,
-      itemIds: params.itemIds || []
-    }],
-    facts: [],
-    availability: "available",
-    eligible: true,
-    reasons: [],
-    confirmed: Boolean(params.confirmed),
-    best: Boolean(params.best),
-    group: params.group || "",
-    pageUrl: params.pageUrl
-  };
-  if (params.size > 0 && isFinite(params.size)) {
-    opt.size = Math.round(params.size);
-    opt.files[0].size = opt.size;
-  }
-  return opt;
-}
-
-async function makeImageOptionId(url) {
-  var direct = "img:" + url;
-  if (direct.length <= 200) return direct;
-  var id = "bci" + shortHash(url);
-  await cacheSetJson("dlopt:" + id, { url: url }, OPTID_TTL);
-  return id;
-}
-
-async function resolveImageOptionUrl(optionId) {
-  var s = String(optionId || "");
-  if (s.indexOf("img:") === 0) return s.slice(4);
-  if (s.indexOf("bci") === 0) {
-    var hit = await cacheGetJson("dlopt:" + s);
-    if (hit && hit.url) return hit.url;
-  }
-  return "";
-}
-
-function cleanComicQuery(text) {
-  return String(text || "")
-    .replace(/\[[^\]]*\b(cbz|cbr|zip|pdf)\b[^\]]*\]/gi, " ")
-    .replace(/\b(cbz|cbr)\b/gi, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-async function acquisitionFind(context, query) {
-  query = query || {};
-  var limit = query.limit && query.limit > 0 ? Math.min(Math.floor(query.limit), 200) : 0;
-  var text = cleanComicQuery(query.text || "");
-  var chapterNid = "";
-
-  if (query.nativeId && String(query.nativeId).indexOf("/") !== -1) chapterNid = String(query.nativeId);
-
-  if (query.itemId) {
-    var info = null;
-    try { info = await caye.request("getItem", { path: { itemId: String(query.itemId) } }); } catch (e) { info = null; }
-    if (info) {
-      var nid = info.nativeId || (info.ref && info.ref.nativeId) || (info.media && info.media.nativeId) || "";
-      if (nid && String(nid).indexOf("/") !== -1) chapterNid = String(nid);
-      var title = info.title || info.name || "";
-      if (!text && title) text = cleanComicQuery(title);
-    }
-  }
-
-  var comic = null;
-  var chapter = null;
-
-  if (chapterNid) {
-    var parsed = parseChapterNativeId(chapterNid);
-    if (parsed) {
-      comic = await fetchComic(context, parsed.stem);
-      chapter = findChapter(comic, parsed.chapterId);
-    }
-  } else if (text) {
-    var found = await searchComics(context, text, 1);
-    if (found.rows.length) {
-      comic = await fetchComic(context, found.rows[0].stem);
-      chapter = comic.chapters[0] || null;
-    }
-  }
-
-  if (!comic || !chapter) return { items: [], state: "complete" };
-
-  var chapterNidFull = buildChapterNativeId(comic.stem, chapter);
-  var pages = await chapterPagesCached(context, chapterNidFull);
-  var chapterName = chapter.title || ("Chapter " + chapter.id);
-  var folderBase = safePathPart(comic.title || comic.stem);
-  var folderChap = safePathPart(chapterName);
-  var opts = [];
-  var cap = limit || pages.length;
-
-  for (var i = 0; i < pages.length && opts.length < cap; i++) {
-    var page = pages[i];
-    var oid = await makeImageOptionId(page.url);
-    var extM = page.url.match(/\.(jpe?g|png|webp|avif)(?:\?|$)/i);
-    var ext = extM ? extM[1].toLowerCase().replace("jpeg", "jpg") : "jpg";
-    var num = String(i + 1);
-    while (num.length < 3) num = "0" + num;
-    var fileName = "Page_" + num + "." + ext;
-    opts.push(buildDirectOption({
-      id: oid,
-      name: sanitizeFileName((comic.title || comic.stem) + " - " + chapterName + " - Page " + num),
-      url: page.url,
-      fileName: fileName,
-      folder: folderBase + "/" + folderChap,
-      group: comic.stem,
-      pageUrl: baseUrl(context) + "/reader/" + comic.comicId + "/" + chapter.id + (chapter.xhash || ""),
-      itemIds: query.itemId ? [String(query.itemId)] : [],
-      best: i === 0,
-      confirmed: Boolean(query.itemId),
-      size: 0
-    }));
-  }
-
-  return { items: opts, state: opts.length ? "complete" : "partial" };
-}
-
-async function acquisitionResolve(context, input) {
-  input = input || {};
-  var optionId = input.optionId || "";
-
-  if (!optionId) {
-    return buildDirectOption({
-      id: "bci-probe",
-      name: "Batcave page",
-      url: baseUrl(context) + "/",
-      fileName: "page.jpg",
-      folder: "",
-      group: "batcave",
-      pageUrl: "",
-      itemIds: [],
-      best: true,
-      confirmed: false,
-      size: 0
-    });
-  }
-
-  var url = await resolveImageOptionUrl(optionId);
-  if (!url) {
-    return buildDirectOption({
-      id: String(optionId).slice(0, 200),
-      name: "Batcave page",
-      url: baseUrl(context) + "/",
-      fileName: "page.jpg",
-      folder: "",
-      group: "batcave",
-      pageUrl: "",
-      itemIds: [],
-      best: true,
-      confirmed: true,
-      size: 0
-    });
-  }
-
-  return buildDirectOption({
-    id: String(optionId).length <= 200 ? String(optionId) : "bci" + shortHash(optionId),
-    name: "Batcave page image",
-    url: url,
-    fileName: "page.jpg",
-    folder: "",
-    group: "batcave",
-    pageUrl: "",
-    itemIds: [],
-    best: true,
-    confirmed: true,
-    size: 0
-  });
-}
-
 // ---------- Tools ----------
 
 async function actionRun(context, input) {
@@ -1079,13 +917,6 @@ caye.register(SOURCE_PROVIDER, {
     list: sourceList,
     find: sourceFind,
     resolve: sourceResolve
-  }
-});
-
-caye.register(ACQUISITION_PROVIDER, {
-  acquisition: {
-    find: acquisitionFind,
-    resolve: acquisitionResolve
   }
 });
 
