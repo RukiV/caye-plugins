@@ -17,6 +17,7 @@ const HEADERS = {
 };
 const CACHE_TTL = 900;
 const ACQ_METHODS = ["acquisition.find", "acquisition.resolve"];
+const SOURCE_METHODS = ["source.search", "source.read", "source.list", "source.find", "source.resolve"];
 
 function baseUrl(context) {
   var cfg = (context && context.config) || {};
@@ -60,6 +61,10 @@ function sanitizeFileName(name) {
 
 function safePathPart(name) {
   return sanitizeFileName(name).replace(/\.+$/g, "").slice(0, 100);
+}
+
+function futureIso(minutes) {
+  return new Date(Date.now() + (minutes || 15) * 60 * 1000).toISOString();
 }
 
 function shortHash(str) {
@@ -109,6 +114,23 @@ async function optionIdFor(fmt, trackId) {
   var id = "bc" + shortHash(plain) + shortHash(plain.slice(7));
   await cacheSetJson("optid:" + id, { fmt: fmt, nativeId: trackId }, 604800);
   return id;
+}
+
+function sourceRefFor(type, nativeId) {
+  return { providerId: SOURCE_PROVIDER, type: type, nativeId: nativeId };
+}
+
+function sourceSkeleton(format, expiresAt) {
+  return {
+    id: format,
+    capabilities: ["image"],
+    origin: "http",
+    expiresAt: expiresAt,
+    tracks: [{ id: "image", kind: "image", language: "und", codec: format, label: format === "cbz" ? "CBZ" : "Reader" }],
+    ranges: [],
+    container: format,
+    choices: { quality: format }
+  };
 }
 
 async function parseOptionId(optionId) {
@@ -728,6 +750,141 @@ async function actionRun(context, input) {
   return { kind: "text", text: "Unknown action." };
 }
 
+// Source provider
+
+async function sourceSearch(context, query) {
+  query = query || {};
+  var q = query.q ? String(query.q).trim() : "";
+  if (!q) return { items: [], nextCursor: "", state: "complete" };
+  var limit = query.limit ? Math.min(Math.max(query.limit, 1), 200) : 20;
+  try {
+    var results = await searchComics(context, q);
+    var items = results.slice(0, limit).map(function (r) {
+      var rec = { ref: sourceRefFor("issue", r.issueId), name: r.title };
+      if (r.year) rec.year = r.year;
+      return rec;
+    });
+    return { items: items, nextCursor: "", state: "complete" };
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    return { items: [], nextCursor: "", state: "complete" };
+  }
+}
+
+async function sourceRead(context, ref) {
+  ref = ref || {};
+  var rawId = String((ref && ref.nativeId) || "").trim();
+  if (!rawId) {
+    var emptyRef = sourceRefFor("issue", "unknown");
+    if (ref.providerId) emptyRef.providerId = ref.providerId;
+    return { ref: emptyRef, name: "Unknown" };
+  }
+  try {
+    var comic = await fetchComic(context, rawId);
+    var rec = { ref: sourceRefFor("issue", comic.issueId), name: comic.title || "Unknown" };
+    if (ref.providerId) rec.ref.providerId = ref.providerId;
+    return rec;
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    var emptyRef = sourceRefFor("issue", "unknown");
+    if (ref.providerId) emptyRef.providerId = ref.providerId;
+    return { ref: emptyRef, name: "Unknown" };
+  }
+}
+
+async function sourceList(context, ref) {
+  ref = ref || {};
+  var rawId = String((ref && ref.nativeId) || "").trim();
+  var choices = { quality: [{ id: "cbz", label: "CBZ" }] };
+  if (!rawId) return { installments: [], choices };
+  try {
+    var comic = await fetchComic(context, rawId);
+    var installments = comic.chapters.map(function (c, idx) {
+      return {
+        number: idx + 1,
+        name: c.name,
+        ref: sourceRefFor("chapter", c.chapterId)
+      };
+    });
+    return { installments: installments, choices: choices };
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    return { installments: [], choices: choices };
+  }
+}
+
+async function sourceFind(context, ref) {
+  ref = ref || {};
+  var rawId = String((ref && ref.nativeId) || "");
+  if (!rawId) {
+    return { items: [], state: "missing" };
+  }
+  var expiresAt = futureIso(15);
+  return {
+    items: [sourceSkeleton("cbz", expiresAt)],
+    state: "complete"
+  };
+}
+
+async function sourceResolve(context, input) {
+  input = input || {};
+  var ref = input.ref || {};
+  var rawId = String(ref.nativeId || "");
+  if (!rawId) {
+    var probeFormat = "cbz";
+    var probeHandleRes = await caye.http({ url: baseUrl(context) + "/", mode: "handle", timeoutMs: 15000 });
+    if (!probeHandleRes || !probeHandleRes.handle) {
+      throw { code: "unavailable", message: "Could not open handle." };
+    }
+    var ph = probeHandleRes.handle;
+    var phExp = ph.expiresAt;
+    var phExpTime = phExp ? Date.parse(phExp) : NaN;
+    if (!isFinite(phExpTime) || phExpTime <= Date.now() + 1000) phExp = futureIso(30);
+    else if (phExpTime > Date.now() + 23 * 3600 * 1000) phExp = new Date(Date.now() + 23 * 3600 * 1000).toISOString();
+    var out = {
+      id: String((input && input.sourceId) || probeFormat),
+      capabilities: ["image"],
+      origin: "http",
+      expiresAt: phExp,
+      handle: ph,
+      tracks: [{ id: "image", kind: "image", language: "und", codec: probeFormat, label: "CBZ" }],
+      ranges: [],
+      container: probeFormat,
+      choices: { quality: probeFormat }
+    };
+    if (ph.size > 0 && isFinite(ph.size)) out.size = Math.round(ph.size);
+    return out;
+  }
+  try {
+    var comic = await fetchComic(context, rawId);
+    var url = comic.chapters && comic.chapters[0] ? comic.chapters[0].url : baseUrl(context) + "/" + rawId + "-unknown.html";
+    var res = await caye.http({ url: url, mode: "handle", timeoutMs: 30000 });
+    if (!res || !res.handle) {
+      throw { code: "unavailable", message: "Could not open stream handle." };
+    }
+    var exp = res.handle.expiresAt;
+    var expTime = exp ? Date.parse(exp) : NaN;
+    if (!isFinite(expTime) || expTime <= Date.now() + 1000) exp = futureIso(30);
+    else if (expTime > Date.now() + 23 * 3600 * 1000) exp = new Date(Date.now() + 23 * 3600 * 1000).toISOString();
+    var out = {
+      id: String((input && input.sourceId) || "cbz"),
+      capabilities: ["image"],
+      origin: "http",
+      expiresAt: exp,
+      handle: res.handle,
+      tracks: [{ id: "image", kind: "image", language: "und", codec: "cbz", label: "CBZ" }],
+      ranges: [],
+      container: "cbz",
+      choices: { quality: "cbz" }
+    };
+    if (res.handle.size > 0 && isFinite(res.handle.size)) out.size = Math.round(res.handle.size);
+    return out;
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    throw { code: "unavailable", message: "Could not open Batcave comic stream." };
+  }
+}
+
 caye.register(CATALOG_PROVIDER, {
   catalog: {
     spec: catalogSpec,
@@ -749,5 +906,15 @@ caye.register(TOOLS_PROVIDER, {
     async run(context, input) {
       return actionRun(context, input);
     }
+  }
+});
+
+caye.register(SOURCE_PROVIDER, {
+  source: {
+    search: sourceSearch,
+    read: sourceRead,
+    list: sourceList,
+    find: sourceFind,
+    resolve: sourceResolve
   }
 });

@@ -4,13 +4,13 @@
     {
       "pluginId": "v.batcaveplugin",
       "name": "Batcave.biz Comics",
-      "version": "0.1.0",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.1.0/v.batcaveplugin-0.1.0.caye.zip",
-      "digest": "sha256:a9d6908ddeeb21de0d9ee4b5464ea766ba87c078e991328c76b3ad43d25c0640",
+      "version": "0.1.1",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.1.1/v.batcaveplugin-0.1.1.caye.zip",
+      "digest": "sha256:5be75c8d99a971496100cc4a139a18959e867bb84977d12cadd2120291c739c7",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search, read, and download comics from batcave.biz.",
-      "notes": "Initial release: Batcave.biz comics catalog, reader scraping, and challenge-based login.",
+      "notes": "Add source provider for Caye global search. Search comics from Caye's search bar, open reader streams, and list chapters as installments.",
       "tags": [
         "comics",
         "cbr",

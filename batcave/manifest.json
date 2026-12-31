@@ -3,8 +3,8 @@
   "name": "Batcave.biz Comics",
   "description": "Search, read, and download comics from batcave.biz.",
   "publisher": "V's Extentions",
-  "version": "0.1.0",
-  "releaseNotes": "Initial release: Batcave.biz comics catalog, reader scraping, and challenge-based login.",
+  "version": "0.1.1",
+  "releaseNotes": "Add source provider for Caye global search. Search comics from Caye's search bar, open reader streams, and list chapters as installments.",
   "license": "MIT",
   "sdk": "^1.0.0",
   "backend": "backend.js",
@@ -75,6 +75,24 @@
           ]
         }
       ]
+    },
+    {
+      "id": "v.batcaveplugin:source",
+      "name": "Batcave Source",
+      "methods": [
+        "source.search",
+        "source.read",
+        "source.list",
+        "source.find",
+        "source.resolve"
+      ],
+      "kinds": [
+        "caye.comic:issue"
+      ],
+      "connectionScopes": [
+        "server"
+      ],
+      "connectionGroup": "batcave"
     },
     {
       "id": "v.batcaveplugin:downloads",
