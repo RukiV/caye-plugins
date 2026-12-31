@@ -3,7 +3,7 @@
   "name": "KHInsider Soundtracks",
   "description": "Search, stream and download video game soundtracks in MP3 and FLAC from downloads.khinsider.com.",
   "publisher": "V's Extentions",
-  "version": "0.2.7",
+  "version": "0.2.8",
   "releaseNotes": "Show album cover art in search and browse results.",
   "license": "MIT",
   "sdk": "^1.0.0",

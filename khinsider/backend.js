@@ -1659,8 +1659,8 @@ async function tracksToDirectOptions(context, tracks, meta, fmtWant, cap, query,
       group: meta ? meta.slug : albumSlug(t.nativeId),
       pageUrl: trackPageUrl(base, t.nativeId),
       itemIds: !isBatch && query && query.itemId ? [query.itemId] : [],
-      best: j === 0,
-      confirmed: Boolean(confirmed)
+      best: false,
+      confirmed: false
     }));
   }
   return out;
@@ -1693,8 +1693,8 @@ async function singleTrackOptions(context, trackId, query, fmtWant, limit) {
       group: albumSlug(cleanId),
       pageUrl: pageUrl,
       itemIds: query && query.itemId ? [query.itemId] : [],
-      best: i === 0,
-      confirmed: true
+      best: false,
+      confirmed: false
     }));
   }
   return out;
@@ -1715,7 +1715,15 @@ async function acquisitionFind(context, query) {
     var tid = nativeTarget.indexOf("/") !== -1 ? trackNativeId(nativeTarget) : "";
     if (tid) {
       var tOpts = await singleTrackOptions(context, tid, query, fmtWant, limit);
-      if (tOpts.length) return { items: tOpts, state: "complete" };
+      if (tOpts.length) {
+        var _seenT = {};
+        var _dedupedT = [];
+        for (var _iT = 0; _iT < tOpts.length; _iT++) {
+          var _idT = tOpts[_iT].id;
+          if (!_seenT[_idT]) { _seenT[_idT] = true; _dedupedT.push(tOpts[_iT]); }
+        }
+        return { items: _dedupedT, state: "complete" };
+      }
     }
   }
 
@@ -1726,7 +1734,13 @@ async function acquisitionFind(context, query) {
       var scoredP = scoreTracksInAlbum(pMeta, tQuery0);
       if (scoredP.length) {
         var optsP = await tracksToDirectOptions(context, scoredP.map(function (x) { return x.track; }), pMeta, fmtWant, scoredP.length, query, false, scoredP[0].score >= 0.85);
-        return { items: optsP.slice(0, limit || 10), state: optsP.length ? "complete" : "partial" };
+        var _seenP = {};
+        var _dedupedP = [];
+        for (var _iP = 0; _iP < optsP.length; _iP++) {
+          var _idP = optsP[_iP].id;
+          if (!_seenP[_idP]) { _seenP[_idP] = true; _dedupedP.push(optsP[_iP]); }
+        }
+        return { items: _dedupedP.slice(0, limit || 10), state: _dedupedP.length ? "complete" : "partial" };
       }
     }
   }
@@ -1735,7 +1749,13 @@ async function acquisitionFind(context, query) {
     var meta = await fetchAlbumMeta(context, albumSlug(nativeTarget));
     var cap = limit || Math.min(meta.tracks.length || 1, 200);
     var opts = await tracksToDirectOptions(context, meta.tracks, meta, fmtWant, cap, query, true, true);
-    return { items: opts.slice(0, 200), state: opts.length ? "complete" : "partial" };
+    var _seenO = {};
+    var _dedupedO = [];
+    for (var _iO = 0; _iO < opts.length; _iO++) {
+      var _idO = opts[_iO].id;
+      if (!_seenO[_idO]) { _seenO[_idO] = true; _dedupedO.push(opts[_iO]); }
+    }
+    return { items: _dedupedO.slice(0, 200), state: _dedupedO.length ? "complete" : "partial" };
   }
 
   if (isTrackTarget) {
@@ -1780,7 +1800,13 @@ async function acquisitionFind(context, query) {
     if (results.length) return { items: results.slice(0, capT), state: "complete" };
 
     var fbHits = await findTextTrackHits(context, trackNeedle, info.albumTitle || "", fmtWant, query, capT);
-    return { items: fbHits.slice(0, capT), state: "complete" };
+    var _seenF = {};
+    var _dedupedF = [];
+    for (var _iF = 0; _iF < fbHits.length; _iF++) {
+      var _idF = fbHits[_iF].id;
+      if (!_seenF[_idF]) { _seenF[_idF] = true; _dedupedF.push(fbHits[_iF]); }
+    }
+    return { items: _dedupedF.slice(0, capT), state: "complete" };
   }
 
   var cleanText = cleanFormatWords(text || info.title || "");
@@ -1796,12 +1822,24 @@ async function acquisitionFind(context, query) {
       if (!am || !am.tracks.length) continue;
       var capA = limit || Math.min(am.tracks.length, 200);
       var resultsA = await tracksToDirectOptions(context, am.tracks, am, fmtWant, capA, query, true, false);
-      if (resultsA.length) return { items: resultsA.slice(0, 200), state: "complete" };
+      var _seenR = {};
+      var _dedupedR = [];
+      for (var _iR = 0; _iR < resultsA.length; _iR++) {
+        var _idR = resultsA[_iR].id;
+        if (!_seenR[_idR]) { _seenR[_idR] = true; _dedupedR.push(resultsA[_iR]); }
+      }
+      if (_dedupedR.length) return { items: _dedupedR.slice(0, 200), state: "complete" };
     }
   }
 
   var songOpts = await findTextTrackHits(context, cleanText, "", fmtWant, query, limit || 20);
-  return { items: songOpts.slice(0, limit || 20), state: "complete" };
+  var _seenS = {};
+  var _dedupedS = [];
+  for (var _iS = 0; _iS < songOpts.length; _iS++) {
+    var _idS = songOpts[_iS].id;
+    if (!_seenS[_idS]) { _seenS[_idS] = true; _dedupedS.push(songOpts[_iS]); }
+  }
+  return { items: _dedupedS.slice(0, limit || 20), state: "complete" };
 }
 
 async function acquisitionResolve(context, input) {
