@@ -49,13 +49,13 @@
     {
       "pluginId": "v.readcomicsonlineplugin",
       "name": "Read Comics Online",
-      "version": "0.1.1",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.readcomicsonlineplugin-0.1.1/v.readcomicsonlineplugin-0.1.1.caye.zip",
-      "digest": "sha256:2f22af6bfe85b29acbfcd0075bfaa68ce6ba2fc4000f893de2cc9cd77a2e489f",
+      "version": "0.1.2",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.readcomicsonlineplugin-0.1.2/v.readcomicsonlineplugin-0.1.2.caye.zip",
+      "digest": "sha256:af5e2663dd84028a3235bff75b1886bf76fe9d51d27a2c3bfac038c0e384e93a",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Read DC, Marvel and other comics from readcomicsonline.ru in Caye's manga reader.",
-      "notes": "Fix Cloudflare login sharing: the Login/Check actions now use the same server connection as catalog and source so the passed check cookie is reused. Align HTTP headers with the host client and mark every item complete.",
+      "notes": "Fix comic detail opening: return a schema-safe series Item (chapters are served by the source provider), clamp field lengths, secure cover URLs, and make source.list tolerate chapter refs and long names.",
       "tags": [
         "comics",
         "reader",

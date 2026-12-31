@@ -154,25 +154,14 @@ async function main() {
     assertEqual(r.kindId, "caye.manga:manga");
   });
 
-  await test("catalog.read direct slug parses detail + mixed chapters", async function () {
+  await test("catalog.read direct slug parses detail and child count", async function () {
     var r = await api.catalogRead(ctx, { nativeId: "batman-2016", details: ["children"] });
     assertEqual(r.name, "Batman (2016-)");
     assertEqual(r.childCount, 3);
-    assertArray(r.children);
-    assertEqual(r.children.length, 3);
-    var ids = r.children.map(function (c) { return c.ref.nativeId; });
-    assertOk(ids.indexOf("batman-2016/100") !== -1, "ch100 id");
-    assertOk(ids.indexOf("batman-2016/102") !== -1, "ch102 id");
-    var nums = r.children.map(function (c) { return c.name; }).join(" ");
-    assertOk(nums.indexOf("#100") !== -1 || nums.indexOf("100") !== -1, "chapter name");
+    assertOk(!r.children, "catalog.read stays series-only; source.list supplies chapters");
     assertOk(r.summary.indexOf("Gotham") !== -1, "synopsis");
     assertOk(r.artwork[0].url.indexOf("cover_250x350.jpg") !== -1, "cover");
-  });
-
-  await test("catalog.read without children omits array", async function () {
-    var r = await api.catalogRead(ctx, { nativeId: "batman-2016" });
-    assertOk(!r.children);
-    assertEqual(r.childCount, 3);
+    assertEqual(r.state, "complete");
   });
 
   await test("catalog.browse recent + popular routes", async function () {

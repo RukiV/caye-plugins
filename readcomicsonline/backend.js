@@ -47,6 +47,30 @@ function cleanText(value) {
   return decodeEntities(String(value || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
 }
 
+function clip(value, max) {
+  var s = String(value == null ? "" : value);
+  return s.length > max ? s.slice(0, max) : s;
+}
+
+function secureUrl(url) {
+  var u = String(url || "").trim();
+  if (!u) return "";
+  if (u.indexOf("http://") === 0 && u.indexOf("127.0.0.1") === -1 && u.indexOf("localhost") === -1) {
+    u = "https://" + u.slice(7);
+  }
+  return u;
+}
+
+function artworkFor(url) {
+  var u = secureUrl(url);
+  if (!u) return null;
+  var mediaType = /\.png(?:\?|$)/i.test(u) ? "image/png"
+    : /\.webp(?:\?|$)/i.test(u) ? "image/webp"
+    : /\.gif(?:\?|$)/i.test(u) ? "image/gif"
+    : "image/jpeg";
+  return { role: "cover", mediaType: mediaType, url: u };
+}
+
 function shortHash(str) {
   var h1 = 0x811c9dc5;
   var h2 = 0x01000193;
@@ -505,18 +529,18 @@ async function chapterPagesCached(context, nativeId) {
 // ---------- Catalog item ----------
 
 function buildSeriesItem(comic) {
-  var fields = {};
-  if (comic.status) fields["caye.manga:status"] = { kind: "text", text: comic.status };
-  var artwork = comic.coverUrl ? [{ role: "cover", mediaType: "image/jpeg", url: comic.coverUrl }] : [];
+  var artwork = [];
+  var cover = artworkFor(comic.coverUrl);
+  if (cover) artwork.push(cover);
   var item = {
-    ref: { providerId: CATALOG_PROVIDER, type: "manga", nativeId: comic.slug },
+    ref: { providerId: CATALOG_PROVIDER, type: "manga", nativeId: clip(comic.slug, 200) },
     kindId: SERIES_KIND,
-    name: comic.title || humanizeSlug(comic.slug),
-    summary: comic.description || "",
-    fields: fields,
+    name: clip(comic.title || humanizeSlug(comic.slug), 500),
+    summary: clip(comic.description || "", 60000),
+    fields: {},
     state: "complete",
-    childCount: comic.chapters.length,
-    equivalents: [sourceRefFor("manga", comic.slug)]
+    childCount: Array.isArray(comic.chapters) ? comic.chapters.length : 0,
+    equivalents: [sourceRefFor("manga", clip(comic.slug, 200))]
   };
   if (artwork.length) item.artwork = artwork;
   return item;
@@ -585,14 +609,14 @@ async function catalogBrowse(context, query) {
 
 async function catalogRead(context, query) {
   query = query || {};
-  var nativeId = String(query.nativeId || "").trim();
-  var details = query.details || [];
+  var nativeId = clip(String(query.nativeId || "").trim(), 200);
   if (!nativeId) {
     return {
       ref: { providerId: CATALOG_PROVIDER, type: "manga", nativeId: "unknown" },
       kindId: SERIES_KIND,
       name: "Unknown",
       fields: {},
+      state: "complete",
       childCount: 0
     };
   }
@@ -600,10 +624,6 @@ async function catalogRead(context, query) {
     var comic = await fetchComic(context, nativeId);
     var item = buildSeriesItem(comic);
     item.ref = { providerId: CATALOG_PROVIDER, type: query.type || "manga", nativeId: nativeId };
-    if (details.indexOf("children") !== -1) {
-      item.children = comic.chapters.map(buildChapterItem);
-    }
-    item.childCount = comic.chapters.length;
     return item;
   } catch (e) {
     if (e && e.code === "challenge") throw e;
@@ -612,6 +632,7 @@ async function catalogRead(context, query) {
       kindId: SERIES_KIND,
       name: "Unknown",
       fields: {},
+      state: "complete",
       childCount: 0
     };
   }
@@ -653,14 +674,19 @@ async function sourceRead(context, ref) {
 
 async function sourceList(context, ref) {
   ref = ref || {};
-  var nativeId = String(ref.nativeId || "").trim();
+  var rawId = String(ref.nativeId || "").trim();
   var choices = { quality: [{ id: "pages", label: "Pages" }] };
-  if (!nativeId) return { installments: [], choices: choices };
+  if (!rawId) return { installments: [], choices: choices };
+  var chapterRef = parseChapterNativeId(rawId);
+  var slug = chapterRef ? chapterRef.slug : rawId;
   try {
-    var comic = await fetchComic(context, nativeId);
+    var comic = await fetchComic(context, slug);
     var installments = comic.chapters.map(function (ch) {
-      var inst = { name: ch.name, ref: sourceRefFor("chapter", ch.nativeId) };
-      if (ch.number > 0) inst.number = ch.number;
+      var inst = {
+        name: clip(ch.name || ("Chapter " + ch.chapterPath), 500),
+        ref: sourceRefFor("chapter", clip(ch.nativeId, 200))
+      };
+      if (ch.number > 0 && isFinite(ch.number)) inst.number = ch.number;
       return inst;
     });
     return { installments: installments, choices: choices };

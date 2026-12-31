@@ -51,8 +51,8 @@ PLUGINS = {
     "batcave": {
         "dir": "batcave",
         "expectedId": "v.batcaveplugin",
-        "tags": ["comics", "cbr", "cbz", "downloads"],
-        "capabilities": ["metadata", "downloads", "tool"],
+        "tags": ["comics", "reader", "manga"],
+        "capabilities": ["metadata", "source", "tool"],
     },
     "readcomics": {
         "dir": "readcomicsonline",

@@ -154,8 +154,6 @@ function loadBackend(context) {
     sourceList: sandbox.sourceList,
     sourceFind: sandbox.sourceFind,
     sourceResolve: sandbox.sourceResolve,
-    acquisitionFind: sandbox.acquisitionFind,
-    acquisitionResolve: sandbox.acquisitionResolve,
     actionRun: sandbox.actionRun,
     sha256Hex: sandbox.sha256Hex,
     hexLeadingZeroBits: sandbox.hexLeadingZeroBits,
@@ -237,7 +235,7 @@ async function main() {
     assertEqual(res.kindId, "caye.manga:manga");
   });
 
-  await test("catalog.read direct Ref parses details and children", async function () {
+  await test("catalog.read direct Ref returns series-only detail", async function () {
     var res = await api.catalogRead(ctx, {
       providerId: "v.batcaveplugin:catalog",
       type: "manga",
@@ -247,18 +245,9 @@ async function main() {
     assertEqual(res.ref.nativeId, "29442-batman-year-one");
     assertEqual(res.name, "Batman: Year One");
     assertEqual(res.childCount, 2);
-    assertArray(res.children);
-    assertEqual(res.children.length, 2);
-    assertEqual(res.children[0].kindId, "caye.manga:chapter");
-    assertOk(res.children[0].ref.nativeId.indexOf("29442-batman-year-one/101") === 0, "chapter nativeId");
-    assertOk(res.children[0].equivalents[0].providerId === "v.batcaveplugin:source", "chapter source equivalent");
+    assertOk(!res.children, "chapters come from source.list, not catalog.read");
     assertOk(res.summary.indexOf("Gordon") !== -1, "description parsed");
-  });
-
-  await test("catalog.read without children detail omits children", async function () {
-    var res = await api.catalogRead(ctx, { nativeId: "29442-batman-year-one" });
-    assertOk(!res.children, "no children array");
-    assertEqual(res.childCount, 2);
+    assertEqual(res.state, "complete");
   });
 
   await test("catalog.browse recent parses latest grid", async function () {
@@ -336,42 +325,6 @@ async function main() {
     assertEqual(res.id, "pages");
     assertOk(res.handle, "image handle");
     assertOk(res.expiresAt, "expiry");
-  });
-
-  await test("acquisition.find {} empty", async function () {
-    var res = await api.acquisitionFind(ctx, {});
-    assertEqual(res.items.length, 0);
-    assertEqual(res.state, "complete");
-  });
-
-  await test("acquisition.find text expands chapter pages", async function () {
-    var res = await api.acquisitionFind(ctx, { text: "batman", limit: 50 });
-    assertEqual(res.items.length, 3);
-    res.items.forEach(function (opt, i) {
-      assertEqual(opt.kind, "direct");
-      assertOk(/^https:\/\//.test(opt.uri), "absolute image uri");
-      assertArray(opt.files);
-      assertOk(opt.files[0].path.indexOf("Page_00" + (i + 1)) !== -1, "page filename");
-      assertEqual(opt.best, i === 0, "only first best");
-      assertEqual(opt.confirmed, false, "text search unconfirmed");
-    });
-  });
-
-  await test("acquisition.find itemId marks confirmed", async function () {
-    var res = await api.acquisitionFind(ctx, { itemId: "lib-7", text: "batman" });
-    assertOk(res.items.length > 0, "options");
-    res.items.forEach(function (o) { assertEqual(o.confirmed, true); });
-    assertOk(res.items[0].files[0].itemIds.indexOf("lib-7") !== -1, "itemId attached");
-  });
-
-  await test("acquisition.resolve {} valid; echoes short optionId", async function () {
-    var probe = await api.acquisitionResolve(ctx, {});
-    assertOk(probe.id.length > 0 && probe.id.length <= 200);
-    var optId = "img:https://batcave.biz/uploads/pages/29442/101/001.jpg";
-    var res = await api.acquisitionResolve(ctx, { optionId: optId });
-    assertEqual(res.id, optId);
-    assertEqual(res.uri, "https://batcave.biz/uploads/pages/29442/101/001.jpg");
-    assertEqual(res.confirmed, true);
   });
 
   await test("action login throws challenge; check answers; unknown text", async function () {
