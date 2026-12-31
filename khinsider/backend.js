@@ -1830,6 +1830,7 @@ async function acquisitionResolve(context, input) {
   }
   var base = baseUrl(context);
   var fileName = fileNameFromUrl(chosen.url, cleanId.split("/").pop(), actualFmt);
+  var isKhinsiderId = /^(mp3|flac):/.test(input.optionId) || /^kh/.test(input.optionId);
   var outId = input.optionId && input.optionId.length <= 200 ? String(input.optionId) : (await optionIdFor(actualFmt, cleanId));
   return buildDirectOption({
     id: outId,
@@ -1844,7 +1845,7 @@ async function acquisitionResolve(context, input) {
     pageUrl: trackPageUrl(base, cleanId),
     itemIds: [],
     best: true,
-    confirmed: true
+    confirmed: isKhinsiderId
   });
 }
 
