@@ -711,7 +711,16 @@ async function find(context, query) {
   try {
     var parsed = await searchAlbumRows(context, q, filters, "album");
     var all = parsed.rows || [];
-    var rows = all.slice(offset, offset + limit);
+    var _seenAll = {};
+    var _dedupedAll = [];
+    for (var _iA = 0; _iA < all.length; _iA++) {
+      var _slugA = all[_iA] && all[_iA].slug;
+      if (_slugA && !_seenAll[_slugA]) {
+        _seenAll[_slugA] = true;
+        _dedupedAll.push(all[_iA]);
+      }
+    }
+    var rows = _dedupedAll.slice(offset, offset + limit);
     var items = rows.map(function (row) {
       var fields = {};
       if (row.year) fields["caye.music:year"] = { kind: "number", number: row.year };
