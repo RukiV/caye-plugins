@@ -449,9 +449,8 @@ async function catalogFind(context, query) {
 
   var results = [];
   try {
-    results = await searchComics(context, text);
+    var results = await browseCategory(context, "1");
   } catch (e) {
-    if (e && e.code === "challenge") throw e;
     return { items: [], nextCursor: "", state: "partial" };
   }
 
@@ -508,7 +507,6 @@ async function catalogRead(context, input) {
   try {
     var comic = await fetchComic(context, nativeId);
   } catch (e) {
-    if (e && e.code === "challenge") throw e;
     return {
       ref: { providerId: CATALOG_PROVIDER, type: "issue", nativeId: nativeId },
       kindId: ISSUE_KIND,
@@ -571,14 +569,12 @@ async function catalogBrowse(context, query) {
     try {
       var results = await browseCategory(context, "1");
     } catch (e) {
-      if (e && e.code === "challenge") throw e;
       return { items: [], nextCursor: "", state: "partial" };
     }
   } else if (feed === "categories") {
     try {
       var results = await browseCategory(context, query.categoryId || "1");
     } catch (e) {
-      if (e && e.code === "challenge") throw e;
       return { items: [], nextCursor: "", state: "partial" };
     }
   } else {
@@ -615,8 +611,7 @@ async function acquisitionFind(context, query) {
   try {
     results = await searchComics(context, text);
   } catch (e) {
-    if (e && e.code === "challenge") throw e;
-    return { items: [], state: "partial" };
+    return { items: [], nextCursor: "", state: "partial" };
   }
 
   var confirmed = Boolean(query.itemId);

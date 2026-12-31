@@ -4,13 +4,13 @@
     {
       "pluginId": "v.batcaveplugin",
       "name": "Batcave.biz Comics",
-      "version": "0.1.4",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.1.4/v.batcaveplugin-0.1.4.caye.zip",
-      "digest": "sha256:9bbea1b10e58a8764a2902b8d6c2f9f16a86543370a57515cf0f2e9ac8f06504",
+      "version": "0.1.5",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.1.5/v.batcaveplugin-0.1.5.caye.zip",
+      "digest": "sha256:686cc78e302b8ff487df7d7fe8d196a63164bdd3aa3eac09a00329c2911968ce",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search, read, and download comics from batcave.biz.",
-      "notes": "Switch to caye.manga:chapter kind with pages capability. Add requiresConnection, pages array in source.find, pageId handling in source.resolve.",
+      "notes": "Fix 'Catalog didn't answer' by not re-throwing Cloudflare challenges in catalog methods. Return empty/partial results instead.",
       "tags": [
         "comics",
         "cbr",

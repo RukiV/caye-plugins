@@ -403,17 +403,14 @@ async function main() {
     assertOk(res.kind === "text", "text result");
   });
 
-  await test("challenge during catalog.find throws", async function () {
+  await test("challenge during catalog.find returns partial", async function () {
     mockState.mode = "challenge";
     var badCtx = makeContext({ config: { siteUrl: "https://batcave.biz" }, shared: {} });
     var badApi = loadBackend(badCtx);
-    var thrown = null;
-    try {
-      await badApi.catalogFind(badCtx, { text: "batman", limit: 5 });
-    } catch (e) {
-      thrown = e;
-    }
-    assertOk(thrown && thrown.code === "challenge", "throws challenge on find");
+    var res = await badApi.catalogFind(badCtx, { text: "batman", limit: 5 });
+    assertArray(res.items);
+    assertEqual(res.items.length, 0);
+    assertEqual(res.state, "partial");
     mockState.mode = "fixtures";
   });
 
