@@ -754,7 +754,7 @@ async function actionRun(context, input) {
 
 async function sourceSearch(context, query) {
   query = query || {};
-  var q = query.q ? String(query.q).trim() : "";
+  var q = (query.q || query.text) ? String(query.q || query.text).trim() : "";
   if (!q) return { items: [], nextCursor: "", state: "complete" };
   var limit = query.limit ? Math.min(Math.max(query.limit, 1), 200) : 20;
   try {

@@ -248,8 +248,18 @@ async function main() {
     assertEqual(res.items.length, 0);
   });
 
-  await test("source.search with text returns items", async function () {
+  await test("source.search with q returns items", async function () {
     var res = await api.sourceSearch(ctx, { q: "batman", limit: 10 });
+    assertArray(res.items);
+    for (var i = 0; i < res.items.length; i++) {
+      assertOk(res.items[i].ref, "has ref");
+      assertOk(res.items[i].ref.providerId === "v.batcaveplugin:source", "ref providerId is source");
+      assertOk(res.items[i].name, "has name");
+    }
+  });
+
+  await test("source.search with text returns items", async function () {
+    var res = await api.sourceSearch(ctx, { text: "batman", limit: 10 });
     assertArray(res.items);
     for (var i = 0; i < res.items.length; i++) {
       assertOk(res.items[i].ref, "has ref");
