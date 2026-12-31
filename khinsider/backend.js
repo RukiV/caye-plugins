@@ -1765,6 +1765,18 @@ async function acquisitionFind(context, query) {
       var optsB = await tracksToDirectOptions(context, hitTracks, hit.meta, fmtWant, Math.min(hitTracks.length, rem), query, false, hit.confirmed);
       results = results.concat(optsB);
     }
+
+    // Dedup items by id
+    var seen = {};
+    var deduped = [];
+    for (var i = 0; i < results.length; i++) {
+      var itemId = results[i].id;
+      if (!seen[itemId]) {
+        seen[itemId] = true;
+        deduped.push(results[i]);
+      }
+    }
+    results = deduped;
     if (results.length) return { items: results.slice(0, capT), state: "complete" };
 
     var fbHits = await findTextTrackHits(context, trackNeedle, info.albumTitle || "", fmtWant, query, capT);
