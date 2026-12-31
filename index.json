@@ -26,13 +26,13 @@
     {
       "pluginId": "v.rutrackerplugin",
       "name": "RuTracker.org",
-      "version": "0.1.4",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.rutrackerplugin-0.1.4/v.rutrackerplugin-0.1.4.caye.zip",
-      "digest": "sha256:fc32959b2a8879117c9808de2528833aeca5d266b3133d4293173e96e334314d",
+      "version": "0.1.5",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.rutrackerplugin-0.1.5/v.rutrackerplugin-0.1.5.caye.zip",
+      "digest": "sha256:20e827f63d4857d90f5de6a0667da5f4be6b991ec04a3ed4aa1e85758bdd4bbd",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search and download torrents from RuTracker.org (requires login).",
-      "notes": "Fix: use text search only (remove best/smart filter) for better download matching.",
+      "notes": "Fix: use data-ts_text (bytes) for size parsing instead of human-readable text, matching rutracker-api approach. More reliable size extraction.",
       "tags": [
         "torrents",
         "music",

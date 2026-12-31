@@ -243,15 +243,23 @@ function parseSearchResults(html, base) {
       ? decodeEntities(titleM[1].replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim()
       : "RuTracker torrent " + topicId;
 
-    var dlStubM = row.match(/class="[^"]*dl-stub[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
-    var sizeLabel = dlStubM ? decodeEntities(dlStubM[1]).replace(/[\s\u00a0]+/g, " ").trim() : "";
     var sizeBytes = 0;
-    var sizeM = sizeLabel.match(/(\d+(?:[.,]\d+)?)\s*(KB|MB|GB|TB)/i);
-    if (sizeM) {
-      var num = parseFloat(sizeM[1].replace(",", "."));
-      var unit = sizeM[2].toUpperCase();
-      var mult = { KB: 1024, MB: 1048576, GB: 1073741824, TB: 1099511627776 }[unit] || 1;
-      sizeBytes = num * mult;
+    // Try data-ts_text on the size cell first (bytes, most reliable)
+    var sizeCellM = row.match(/class="[^"]*tor-size[^"]*"[^>]*data-ts_text=["']?(\d+)["']?/i);
+    if (!sizeCellM) sizeCellM = row.match(/data-ts_text=["']?(\d+)["']?[^>]*class="[^"]*tor-size/i);
+    if (sizeCellM) {
+      sizeBytes = parseInt(sizeCellM[1], 10) || 0;
+    } else {
+      // Fallback: parse human-readable from dl-stub link
+      var dlStubM = row.match(/class="[^"]*dl-stub[^"]*"[^>]*>([\s\S]*?)<\/a>/i);
+      var sizeLabel = dlStubM ? decodeEntities(dlStubM[1]).replace(/[\s\u00a0]+/g, " ").trim() : "";
+      var sizeM = sizeLabel.match(/(\d+(?:[.,]\d+)?)\s*(KB|MB|GB|TB)/i);
+      if (sizeM) {
+        var num = parseFloat(sizeM[1].replace(",", "."));
+        var unit = sizeM[2].toUpperCase();
+        var mult = { KB: 1024, MB: 1048576, GB: 1073741824, TB: 1099511627776 }[unit] || 1;
+        sizeBytes = num * mult;
+      }
     }
 
     var dlUrl = absoluteUrl(base, base + DL_PATH + "?t=" + topicId);
