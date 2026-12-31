@@ -6,6 +6,7 @@
 | --- | --- | --- | --- |
 | **KHInsider Soundtracks** | `v.khinsiderplugin` | Search, stream and download video game soundtracks in MP3 and FLAC from downloads.khinsider.com | [`khinsider/`](khinsider/) |
 | **VGMdb** | `v.vgmdbplugin` | Search and browse video game album, track, and artist metadata with covers from vgmdb.net | [`vgmdb/`](vgmdb/) |
+| **Read Comics Online** | `v.readcomicsonlineplugin` | Search and read DC/Marvel comics page-by-page from readcomicsonline.ru in Caye's manga reader | [`readcomicsonline/`](readcomicsonline/) |
 
 ## Install in Caye (recommended: repository install)
 
@@ -77,6 +78,18 @@ Download `v.khinsiderplugin-<version>.caye.zip` from the repository's [GitHub Re
 - `http:*` — fetch HTML pages from `vgmdb.net` (Caye loads cover and artist image URLs from `media.vgm.io` itself).
 - `cache` — cache album/artist pages and search results to reduce request rate (repeat searches and album opens reuse cached pages). Pages containing NSFW placeholder artwork are never cached.
 - Normal page requests are spaced at least 3 seconds apart to respect VGMdb and Cloudflare limits. To show covers in search/feed lists and staff photos on album pages, Caye briefly fetches album/artist pages in parallel (4 at a time, 1-second spacing, results cached for 6 hours). Search and browse try to cover every result on the returned page, stopping further fetches after about 15 seconds if VGMdb responds slowly (remaining covers fill in from cache on later searches). The first search or album open for uncached entries can take a few extra seconds; subsequent views are served from cache.
+
+## Read Comics Online features
+
+- **Search and browse**: text search via `/advanced-search`, plus **Latest** and **Popular** feeds from `/comic-list`.
+- **Comic pages**: title, cover, synopsis, genres, author, status, and the full chapter list (works with both the current Tailwind layout and the older MMRCMS markup).
+- **In-app reading**: every chapter's pages are read from the server-rendered `data-src` image list (`/uploads/manga/.../chapters/...`) and opened in Caye's manga/page reader. This plugin is **read-only**; comic downloads are handled by the separate getcomics.org downloader plugin.
+- **Cloudflare check**: if the site shows a "Just a moment" page, run the **Log in / pass check on Read Comics Online** action once, solve it in the opened window, and close it so the session cookie is saved.
+
+### Read Comics Online permissions
+
+- `http:*` — fetch search, comic, chapter, and page HTML and open page-image handles.
+- `cache` — cache each chapter's ordered page list for 6 hours so opening and paging is fast and avoids repeat scraping.
 
 ## Documentation for developers
 

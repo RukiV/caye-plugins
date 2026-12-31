@@ -47,6 +47,28 @@
       "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.khinsiderplugin.svg"
     },
     {
+      "pluginId": "v.readcomicsonlineplugin",
+      "name": "Read Comics Online",
+      "version": "0.1.0",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.readcomicsonlineplugin-0.1.0/v.readcomicsonlineplugin-0.1.0.caye.zip",
+      "digest": "sha256:a415a2c113cea8461587ddbe2b3588cb9d1cd746392021f35d3f8238dd8f84d0",
+      "publisher": "V's Extentions",
+      "sdk": "^1.0.0",
+      "description": "Read DC, Marvel and other comics from readcomicsonline.ru in Caye's manga reader.",
+      "notes": "Initial release: search, browse latest/popular, chapter lists, and page-by-page reading from readcomicsonline.ru. If Cloudflare asks, run the Login action once.",
+      "tags": [
+        "comics",
+        "reader",
+        "manga"
+      ],
+      "capabilities": [
+        "metadata",
+        "source",
+        "tool"
+      ],
+      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.readcomicsonlineplugin.svg"
+    },
+    {
       "pluginId": "v.rutrackerplugin",
       "name": "RuTracker.org",
       "version": "0.1.5",

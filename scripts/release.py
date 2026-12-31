@@ -54,6 +54,12 @@ PLUGINS = {
         "tags": ["comics", "cbr", "cbz", "downloads"],
         "capabilities": ["metadata", "downloads", "tool"],
     },
+    "readcomics": {
+        "dir": "readcomicsonline",
+        "expectedId": "v.readcomicsonlineplugin",
+        "tags": ["comics", "reader", "manga"],
+        "capabilities": ["metadata", "source", "tool"],
+    },
 }
 
 DEFAULT_KEY_WSL = "/mnt/c/Users/v/.caye-keys/release.hex"

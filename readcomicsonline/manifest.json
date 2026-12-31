@@ -1,0 +1,110 @@
+{
+  "id": "v.readcomicsonlineplugin",
+  "name": "Read Comics Online",
+  "description": "Read DC, Marvel and other comics from readcomicsonline.ru in Caye's manga reader.",
+  "publisher": "V's Extentions",
+  "version": "0.1.0",
+  "releaseNotes": "Initial release: search, browse latest/popular, chapter lists, and page-by-page reading from readcomicsonline.ru. If Cloudflare asks, run the Login action once.",
+  "license": "MIT",
+  "sdk": "^1.0.0",
+  "backend": "backend.js",
+  "resourceClass": "ordinary",
+  "dataVersion": 1,
+  "permissions": [
+    "http:*",
+    "cache"
+  ],
+  "connectionFields": [
+    {
+      "id": "siteUrl",
+      "label": "Read Comics Online URL",
+      "kind": "url",
+      "required": false,
+      "default": "https://readcomicsonline.ru"
+    }
+  ],
+  "providers": [
+    {
+      "id": "v.readcomicsonlineplugin:catalog",
+      "name": "RCO Catalog",
+      "methods": [
+        "catalog.spec",
+        "catalog.find",
+        "catalog.read",
+        "catalog.browse"
+      ],
+      "kinds": [
+        "caye.manga:manga",
+        "caye.manga:chapter"
+      ],
+      "connectionScopes": [
+        "server"
+      ],
+      "connectionGroup": "rco",
+      "feeds": [
+        {
+          "id": "recent",
+          "name": "Latest",
+          "kindIds": ["caye.manga:manga"]
+        },
+        {
+          "id": "popular",
+          "name": "Popular",
+          "kindIds": ["caye.manga:manga"]
+        }
+      ]
+    },
+    {
+      "id": "v.readcomicsonlineplugin:source",
+      "name": "RCO Source",
+      "methods": [
+        "source.search",
+        "source.read",
+        "source.list",
+        "source.find",
+        "source.resolve"
+      ],
+      "kinds": [
+        "caye.manga:manga",
+        "caye.manga:chapter"
+      ],
+      "connectionScopes": [
+        "server"
+      ],
+      "connectionGroup": "rco",
+      "requiresConnection": true
+    },
+    {
+      "id": "v.readcomicsonlineplugin:tools",
+      "name": "RCO Tools",
+      "methods": [
+        "action.run"
+      ],
+      "kinds": [],
+      "connectionScopes": [
+        "server"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "v.readcomicsonlineplugin:login",
+      "name": "Log in / pass check on Read Comics Online",
+      "providerId": "v.readcomicsonlineplugin:tools",
+      "target": "none",
+      "inputFields": [],
+      "resultFields": [],
+      "durable": false
+    },
+    {
+      "id": "v.readcomicsonlineplugin:check",
+      "name": "Check Read Comics Online connection",
+      "providerId": "v.readcomicsonlineplugin:tools",
+      "target": "none",
+      "inputFields": [],
+      "resultFields": [],
+      "durable": false
+    }
+  ],
+  "kinds": []
+}

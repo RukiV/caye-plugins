@@ -1,0 +1,775 @@
+const CATALOG_PROVIDER = "v.readcomicsonlineplugin:catalog";
+const SOURCE_PROVIDER = "v.readcomicsonlineplugin:source";
+const TOOLS_PROVIDER = "v.readcomicsonlineplugin:tools";
+const LOGIN_ACTION = "v.readcomicsonlineplugin:login";
+const CHECK_ACTION = "v.readcomicsonlineplugin:check";
+const DEFAULT_BASE = "https://readcomicsonline.ru";
+const SERIES_KIND = "caye.manga:manga";
+const CHAPTER_KIND = "caye.manga:chapter";
+const HEADERS = {
+  "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36",
+  "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
+  "Accept-Language": "en-US,en;q=0.9"
+};
+const PAGES_TTL = 21600;
+
+function baseUrl(context) {
+  var cfg = (context && context.config) || {};
+  var shared = (context && context.shared) || {};
+  var raw = cfg.siteUrl || shared.siteUrl || DEFAULT_BASE;
+  return String(raw).replace(/\/+$/, "");
+}
+
+const NAMED_ENTITIES = {
+  amp: "&", quot: "\"", apos: "'", lt: "<", gt: ">", nbsp: " ",
+  ndash: "-", mdash: "-", hellip: "...", lsquo: "'", rsquo: "'",
+  ldquo: "\"", rdquo: "\"", deg: "°", reg: "®", copy: "©",
+  trade: "™", middot: "·", bull: "•", times: "×", divide: "÷",
+  eacute: "é", egrave: "è", agrave: "à", ccedil: "ç", ouml: "ö",
+  uuml: "ü", auml: "ä", aring: "å", oacute: "ó", iacute: "í", ntilde: "ñ",
+  "#039": "'"
+};
+
+function decodeEntities(value) {
+  return String(value || "").replace(/&(#x[0-9a-f]+|#\d+|[a-z0-9]+);/gi, function (all, ent) {
+    if (ent.charAt(0) === "#") {
+      var code = ent.charAt(1) === "x" || ent.charAt(1) === "X"
+        ? parseInt(ent.slice(2), 16)
+        : parseInt(ent.slice(1), 10);
+      if (!isFinite(code) || code <= 0) return " ";
+      try { return String.fromCodePoint(code); } catch (e) { return all; }
+    }
+    var key = ent.toLowerCase();
+    return Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, key) ? NAMED_ENTITIES[key] : all;
+  });
+}
+
+function cleanText(value) {
+  return decodeEntities(String(value || "").replace(/<[^>]*>/g, " ")).replace(/\s+/g, " ").trim();
+}
+
+function shortHash(str) {
+  var h1 = 0x811c9dc5;
+  var h2 = 0x01000193;
+  for (var i = 0; i < str.length; i++) {
+    h1 ^= str.charCodeAt(i);
+    h1 = (h1 * 16777619) >>> 0;
+    h2 = ((h2 ^ str.charCodeAt(i)) * 2246822519) >>> 0;
+  }
+  return h1.toString(16) + h2.toString(16);
+}
+
+async function cacheGetJson(key) {
+  try {
+    var v = await caye.cache.get({ key: key });
+    if (v && v.kind === "text") return JSON.parse(v.text || "{}");
+  } catch (e) {}
+  return null;
+}
+
+function cacheSetJson(key, data, ttlSeconds) {
+  try {
+    var s = JSON.stringify(data || {});
+    if (s.length > 600000) return Promise.resolve();
+    return caye.cache.set({ key: key, value: { kind: "text", text: s }, ttlSeconds: ttlSeconds });
+  } catch (e) {}
+  return Promise.resolve();
+}
+
+function absoluteUrl(base, url) {
+  var u = String(url || "").trim();
+  if (!u) return "";
+  if (u.indexOf("data:") === 0) return "";
+  if (u.indexOf("http://") === 0 || u.indexOf("https://") === 0) return u;
+  if (u.indexOf("//") === 0) return "https:" + u;
+  return String(base || "").replace(/\/+$/, "") + "/" + u.replace(/^\/+/, "");
+}
+
+function futureIso(minutes) {
+  return new Date(Date.now() + (minutes || 15) * 60 * 1000).toISOString();
+}
+
+function sourceRefFor(type, nativeId) {
+  return { providerId: SOURCE_PROVIDER, type: type, nativeId: nativeId };
+}
+
+function headerValue(headers, name) {
+  if (!headers || typeof headers !== "object") return "";
+  var want = String(name).toLowerCase();
+  var keys = Object.keys(headers);
+  for (var i = 0; i < keys.length; i++) {
+    if (String(keys[i]).toLowerCase() === want) return String(headers[keys[i]] || "");
+  }
+  return "";
+}
+
+function isChallenge(res, body) {
+  if (!res) return false;
+  var mitigated = headerValue(res.headers, "cf-mitigated").toLowerCase();
+  if (mitigated && mitigated !== "none") return true;
+  var lower = String(body || "").toLowerCase();
+  if (lower.indexOf("<title>just a moment...</title>") !== -1) return true;
+  if (lower.indexOf("challenges.cloudflare.com") !== -1) return true;
+  if (lower.indexOf("cf-browser-verification") !== -1) return true;
+  if (lower.indexOf("attention required! | cloudflare") !== -1) return true;
+  var status = (res && res.status) || 0;
+  if ((status === 403 || status === 503) && (lower.indexOf("just a moment") !== -1 || lower.indexOf("enable javascript and cookies to continue") !== -1)) return true;
+  return false;
+}
+
+function makeChallengeError(url) {
+  return {
+    code: "challenge",
+    url: url,
+    message: "Read Comics Online is behind a Cloudflare check. Run the Login action, pass the check in the opened window, then close it to save your session."
+  };
+}
+
+async function fetchPage(context, url) {
+  var res;
+  try {
+    res = await caye.http({ url: url, headers: HEADERS, timeoutMs: 15000 });
+  } catch (e) {
+    var err = (e && typeof e === "object") ? e : {};
+    if (err.code === "challenge") throw err;
+    throw { code: "unavailable", message: "Could not reach Read Comics Online: " + String(err.message || e) };
+  }
+  var status = (res && res.status) || 0;
+  var body = String((res && res.body) || "");
+  var finalUrl = String((res && res.url) || url);
+  if (isChallenge(res, body)) throw makeChallengeError(finalUrl || url);
+  if (status === 404) return { status: 404, body: body, finalUrl: finalUrl, url: url, notFound: true };
+  if (status >= 500 || status === 403 || status === 503 || status === 0) {
+    throw { code: "unavailable", message: "Read Comics Online returned HTTP " + String(status || "error") + "." };
+  }
+  return { status: status, body: body, finalUrl: finalUrl, url: url };
+}
+
+// ---------- URL / id helpers ----------
+
+function pathOf(href) {
+  var s = String(href || "");
+  var m = s.match(/^https?:\/\/[^/]+(\/[^?#]*)?/i);
+  if (m) return m[1] || "/";
+  if (s.charAt(0) === "/") return s.split("?")[0].split("#")[0];
+  return "";
+}
+
+function comicSlugFromPath(pathname) {
+  var seg = String(pathname || "").split("/").filter(Boolean);
+  if (seg.length >= 2 && seg[0] === "comic") return seg[1];
+  return "";
+}
+
+function chapterNativeId(slug, chapterPath) {
+  return slug + "/" + chapterPath;
+}
+
+function parseChapterNativeId(nativeId) {
+  var s = String(nativeId || "");
+  var slash = s.indexOf("/");
+  if (slash === -1) return null;
+  var slug = s.slice(0, slash);
+  var chapterPath = s.slice(slash + 1);
+  if (!/^[a-z0-9][a-z0-9-]*$/i.test(slug) || !chapterPath) return null;
+  return { slug: slug, chapterPath: chapterPath };
+}
+
+function guessCover(base, slug) {
+  return base + "/uploads/manga/" + slug + "/cover/cover_250x350.jpg";
+}
+
+// ---------- HTML helpers ----------
+
+function imgRealUrl(tag) {
+  var attrs = ["data-background-image", "data-cfsrc", "data-lazy-src", "data-src", "src"];
+  for (var i = 0; i < attrs.length; i++) {
+    var re = new RegExp(attrs[i] + "\\s*=\\s*['\"]([^'\"]+)['\"]", "i");
+    var m = String(tag || "").match(re);
+    if (m) {
+      var u = m[1].trim();
+      if (u && u.indexOf("data:image") !== 0) return u;
+    }
+  }
+  return "";
+}
+
+function humanizeSlug(slug) {
+  return String(slug || "").replace(/[-_]+/g, " ").replace(/\b\w/g, function (c) { return c.toUpperCase(); }).trim();
+}
+
+// Search / browse cards. Only exact /comic/<slug> links are series; deeper links are chapters.
+function parseComicLinks(html, base) {
+  var body = String(html || "");
+  var map = {};
+  var order = [];
+  var re = /<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
+  var m;
+  while ((m = re.exec(body)) !== null) {
+    var href = m[1];
+    var inner = m[2] || "";
+    var pathname = pathOf(href);
+    var slug = comicSlugFromPath(pathname);
+    if (!slug) continue;
+    var seg = pathname.split("/").filter(Boolean);
+    if (seg.length !== 2) continue;
+
+    var title = "";
+    var pM = inner.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    if (pM) title = cleanText(pM[1]);
+    if (!title) {
+      var altM = inner.match(/<img[^>]+alt=["']([^"']+)["']/i);
+      if (altM) title = cleanText(altM[1]);
+    }
+    if (!title) title = cleanText(inner);
+
+    var cover = "";
+    var innerImg = inner.match(/<img\b[^>]*>/i);
+    if (innerImg) cover = imgRealUrl(innerImg[0]);
+    if (!cover) {
+      var start = Math.max(0, m.index - 1200);
+      var end = Math.min(body.length, m.index + m[0].length + 1200);
+      var win = body.slice(start, end);
+      var wImg = win.match(/<img\b[^>]*>/i);
+      if (wImg) cover = imgRealUrl(wImg[0]);
+    }
+
+    if (!map[slug]) {
+      map[slug] = {
+        slug: slug,
+        title: title,
+        coverUrl: cover ? absoluteUrl(base, cover) : guessCover(base, slug),
+        url: base + "/comic/" + slug
+      };
+      order.push(slug);
+    } else {
+      var rec = map[slug];
+      if (title && (!rec.title || title.length > rec.title.length)) rec.title = title;
+      if (!rec.coverUrl && cover) rec.coverUrl = absoluteUrl(base, cover);
+    }
+  }
+  return order.map(function (slug) {
+    var rec = map[slug];
+    if (!rec.title) rec.title = humanizeSlug(slug);
+    return rec;
+  });
+}
+
+function hasNextPage(html) {
+  return /rel=["']next["']/i.test(String(html || ""));
+}
+
+function extractAfterLabel(html, label) {
+  var idx = String(html || "").toLowerCase().indexOf(label.toLowerCase());
+  if (idx === -1) return "";
+  return String(html).slice(idx, idx + 600);
+}
+
+function parseChapterNumber(name, chapterPath) {
+  var hashM = String(name || "").match(/#\s*(\d+(?:\.\d+)?)/);
+  if (hashM) return parseFloat(hashM[1]);
+  var pathM = String(chapterPath || "").match(/(\d+(?:\.\d+)?)/);
+  if (pathM) return parseFloat(pathM[1]);
+  var all = String(name || "").match(/(\d+(?:\.\d+)?)/g);
+  if (all && all.length) return parseFloat(all[all.length - 1]);
+  return 0;
+}
+
+function parseChapters(html, slug) {
+  var body = String(html || "");
+  var out = [];
+  var seen = {};
+  var escSlug = String(slug).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  var re = new RegExp(
+    "<a\\b[^>]*?href=[\"']([^\"']*?\\/comic\\/" + escSlug + "\\/([^\"'?#]+))[\"'][^>]*>([\\s\\S]*?)<\\/a>",
+    "gi"
+  );
+  var m;
+  while ((m = re.exec(body)) !== null) {
+    var chapterPath = m[2];
+    var inner = m[3] || "";
+    if (seen[chapterPath]) continue;
+    seen[chapterPath] = true;
+
+    var name = "";
+    var brandM = inner.match(/class="[^"]*text-brand-400[^"]*"[^>]*>([\s\S]*?)<\//i);
+    if (brandM) name = cleanText(brandM[1]);
+    if (!name) name = cleanText(inner);
+    var date = "";
+    var dateM = inner.match(/class="[^"]*text-slate-500[^"]*"[^>]*>([\s\S]*?)<\//i);
+    if (dateM) date = cleanText(dateM[1]);
+    if (!date) {
+      var after = body.slice(m.index, m.index + m[0].length + 500);
+      var dM = after.match(/(\d{1,2}\s+[A-Za-z]{3,}\.?\s+\d{4})/);
+      if (dM) date = dM[1];
+    }
+    if (date) name = name.replace(new RegExp(date.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), "").trim();
+    if (!name) name = "Chapter " + chapterPath;
+
+    out.push({
+      chapterPath: chapterPath,
+      nativeId: chapterNativeId(slug, chapterPath),
+      name: name,
+      number: parseChapterNumber(name, chapterPath),
+      date: date
+    });
+  }
+  return out;
+}
+
+function parseComicPage(html, base, slug) {
+  var body = String(html || "");
+  var out = {
+    slug: slug,
+    title: "",
+    coverUrl: guessCover(base, slug),
+    description: "",
+    genres: [],
+    author: "",
+    status: "",
+    chapters: []
+  };
+
+  var titleM = body.match(/<h1[^>]*class="[^"]*text-2xl[^"]*"[^>]*>([\s\S]*?)<\/h1>/i)
+    || body.match(/<h1[^>]*>([\s\S]*?)<\/h1>/i);
+  if (titleM) out.title = cleanText(titleM[1]);
+  if (!out.title) {
+    var headerRe = /class="[^"]*listmanga-header[^"]*"[^>]*>([\s\S]*?)</gi;
+    var hm;
+    while ((hm = headerRe.exec(body)) !== null) {
+      var t = cleanText(hm[1]);
+      if (t && !/chapter/i.test(t)) { out.title = t; break; }
+    }
+  }
+  if (!out.title) {
+    var ogT = body.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']/i);
+    if (ogT) out.title = decodeEntities(ogT[1]).replace(/\s*[-|]\s*Read Comics Online.*$/i, "").trim();
+  }
+
+  var coverTag = body.match(/<img[^>]+class="[^"]*w-full[^"]*rounded-xl[^"]*"[^>]*>/i)
+    || body.match(/<img[^>]+class="[^"]*rounded-xl[^"]*"[^>]*>/i);
+  if (coverTag) {
+    var cu = imgRealUrl(coverTag[0]);
+    if (cu) out.coverUrl = absoluteUrl(base, cu);
+  }
+  if (out.coverUrl === guessCover(base, slug)) {
+    var coverM = body.match(/<img[^>]+(?:src|data-src)=["']([^"']*\/cover\/[^"']+)["']/i);
+    if (coverM) out.coverUrl = absoluteUrl(base, coverM[1]);
+  }
+
+  var synIdx = body.toLowerCase().indexOf("synopsis");
+  if (synIdx !== -1) {
+    var pM = body.slice(synIdx, synIdx + 2500).match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    if (pM) out.description = cleanText(pM[1]);
+  }
+  if (!out.description) {
+    var mtM = body.match(/<p[^>]*class="[^"]*mt-5[^"]*"[^>]*>([\s\S]*?)<\/p>/i);
+    if (mtM) out.description = cleanText(mtM[1]);
+  }
+  if (!out.description) {
+    var metaM = body.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i);
+    if (metaM) out.description = decodeEntities(metaM[1]).trim();
+  }
+
+  var genreWindow = extractAfterLabel(body, "Genres:") || extractAfterLabel(body, "Genre:");
+  if (genreWindow) {
+    var stop = genreWindow.search(/author\s*:|<\/dl>/i);
+    if (stop !== -1) genreWindow = genreWindow.slice(0, stop);
+    var gRe = /<a[^>]*>([\s\S]*?)<\/a>/gi;
+    var gm;
+    while ((gm = gRe.exec(genreWindow)) !== null) {
+      var g = cleanText(gm[1]);
+      if (g && out.genres.indexOf(g) === -1) out.genres.push(g);
+    }
+  }
+  if (!out.genres.length) {
+    var gLinkRe = /href=["'][^"']*\/genres?\/([a-z0-9-]+)[^"']*["'][^>]*>([\s\S]*?)<\/a>/gi;
+    var gl;
+    while ((gl = gLinkRe.exec(body)) !== null) {
+      var gn = cleanText(gl[2]) || gl[1];
+      if (gn && out.genres.indexOf(gn) === -1) out.genres.push(gn);
+    }
+  }
+
+  var authorWindow = extractAfterLabel(body, "Author:");
+  if (authorWindow) {
+    var aM = authorWindow.match(/<a[^>]*>([\s\S]*?)<\/a>/i) || authorWindow.match(/Author:\s*([^<\n]{2,80})/i);
+    if (aM) out.author = cleanText(aM[1]);
+  }
+
+  var statusM = body.match(/<span[^>]*class="[^"]*rounded-full[^"]*"[^>]*>([\s\S]*?)<\/span>/i);
+  if (statusM) {
+    var st = cleanText(statusM[1]).toLowerCase();
+    if (/complete|finished/.test(st)) out.status = "completed";
+    else if (/ongoing|releasing/.test(st)) out.status = "ongoing";
+    else if (/drop|cancel/.test(st)) out.status = "dropped";
+  }
+
+  out.chapters = parseChapters(body, slug);
+  return out;
+}
+
+function pageNumberFromUrl(url) {
+  var m = String(url || "").match(/(\d+)\.(?:jpe?g|png|webp)(?:\?|$)/i);
+  return m ? parseInt(m[1], 10) : 0;
+}
+
+function parseReaderPages(html, base) {
+  var body = String(html || "");
+  var found = {};
+  var order = [];
+
+  var re = /((?:https?:)?\/\/[a-z0-9.\-]+)?(\/uploads\/manga\/[^"'\s<>]+?\/chapters\/[^"'\s<>]+?\.(?:jpe?g|png|webp))/gi;
+  var m;
+  while ((m = re.exec(body)) !== null) {
+    var host = m[1] || "";
+    var path = m[2];
+    var url;
+    if (host.indexOf("//") === 0) url = "https:" + host + path;
+    else if (host.indexOf("http") === 0) url = host + path;
+    else url = absoluteUrl(base, path);
+    if (!found[url]) { found[url] = true; order.push(url); }
+  }
+
+  if (!order.length) {
+    var anchor = body.indexOf('id="reader-all"');
+    if (anchor === -1) anchor = body.indexOf('id="readerall"');
+    var region = anchor === -1 ? body : body.slice(anchor, anchor + 400000);
+    var imgRe = /<img\b[^>]*>/gi;
+    var im;
+    while ((im = imgRe.exec(region)) !== null) {
+      var u = imgRealUrl(im[0]);
+      if (!u) continue;
+      var abs = absoluteUrl(base, u);
+      if (!abs || abs.indexOf("data:") === 0) continue;
+      if (/\/images\/|logo|banner|avatar|icon|cover_/i.test(abs)) continue;
+      if (!found[abs]) { found[abs] = true; order.push(abs); }
+    }
+  }
+
+  order.sort(function (a, b) {
+    var na = pageNumberFromUrl(a);
+    var nb = pageNumberFromUrl(b);
+    if (na && nb && na !== nb) return na - nb;
+    return 0;
+  });
+
+  return order.map(function (url, i) {
+    return { id: String(i), name: "Page " + (i + 1), url: url };
+  });
+}
+
+// ---------- Network ----------
+
+async function searchComics(context, query, pageNum) {
+  var base = baseUrl(context);
+  var page = Math.max(1, pageNum || 1);
+  var url = base + "/advanced-search?name=" + encodeURIComponent(String(query || "").trim()) + "&page=" + page;
+  var res = await fetchPage(context, url);
+  return { rows: parseComicLinks(res.body, base), hasNext: hasNextPage(res.body), page: page };
+}
+
+async function fetchComicList(context, sort, pageNum) {
+  var base = baseUrl(context);
+  var page = Math.max(1, pageNum || 1);
+  var url = base + "/comic-list?sort=" + encodeURIComponent(sort) + "&page=" + page;
+  var res = await fetchPage(context, url);
+  return { rows: parseComicLinks(res.body, base), hasNext: hasNextPage(res.body), page: page };
+}
+
+async function fetchComic(context, slug) {
+  var base = baseUrl(context);
+  var res = await fetchPage(context, base + "/comic/" + slug);
+  return parseComicPage(res.body, base, slug);
+}
+
+async function fetchChapterPages(context, nativeId) {
+  var parsed = parseChapterNativeId(nativeId);
+  if (!parsed) throw { code: "not-found", message: "Invalid chapter reference." };
+  var base = baseUrl(context);
+  var url = base + "/comic/" + parsed.slug + "/" + parsed.chapterPath;
+  var res = await fetchPage(context, url);
+  var pages = parseReaderPages(res.body, base);
+  if (!pages.length) throw { code: "unavailable", message: "No readable pages found for this chapter." };
+  return pages;
+}
+
+async function chapterPagesCached(context, nativeId) {
+  var key = "rco:pages:" + shortHash(nativeId);
+  var cached = await cacheGetJson(key);
+  if (cached && Array.isArray(cached.pages) && cached.pages.length) return cached.pages;
+  var pages = await fetchChapterPages(context, nativeId);
+  await cacheSetJson(key, { pages: pages }, PAGES_TTL);
+  return pages;
+}
+
+// ---------- Catalog item ----------
+
+function buildSeriesItem(comic) {
+  var fields = {};
+  if (comic.status) fields["caye.manga:status"] = { kind: "text", text: comic.status };
+  var artwork = comic.coverUrl ? [{ role: "cover", mediaType: "image/jpeg", url: comic.coverUrl }] : [];
+  var item = {
+    ref: { providerId: CATALOG_PROVIDER, type: "manga", nativeId: comic.slug },
+    kindId: SERIES_KIND,
+    name: comic.title || humanizeSlug(comic.slug),
+    summary: comic.description || "",
+    fields: fields,
+    childCount: comic.chapters.length,
+    equivalents: [sourceRefFor("manga", comic.slug)]
+  };
+  if (artwork.length) item.artwork = artwork;
+  return item;
+}
+
+function buildChapterItem(ch) {
+  return {
+    ref: { providerId: CATALOG_PROVIDER, type: "chapter", nativeId: ch.nativeId },
+    kindId: CHAPTER_KIND,
+    name: ch.name,
+    fields: {},
+    equivalents: [sourceRefFor("chapter", ch.nativeId)]
+  };
+}
+
+// ---------- Catalog provider ----------
+
+async function catalogSpec() {
+  return {
+    methods: ["catalog.spec", "catalog.find", "catalog.read", "catalog.browse"],
+    kinds: [SERIES_KIND, CHAPTER_KIND],
+    feeds: [
+      { id: "recent", name: "Latest", kindIds: [SERIES_KIND] },
+      { id: "popular", name: "Popular", kindIds: [SERIES_KIND] }
+    ],
+    connectionScopes: ["server"]
+  };
+}
+
+async function catalogFind(context, query) {
+  query = query || {};
+  var q = query.q ? String(query.q).trim() : (query.text ? String(query.text).trim() : "");
+  var limit = query.limit && query.limit > 0 ? Math.min(Math.floor(query.limit), 200) : 50;
+  if (!q) return { items: [], nextCursor: "", state: "complete" };
+  var page = Math.max(1, parseInt(query.cursor, 10) || 1);
+  try {
+    var result = await searchComics(context, q, page);
+    var items = result.rows.slice(0, limit).map(function (r) {
+      return buildSeriesItem({ slug: r.slug, title: r.title, coverUrl: r.coverUrl, description: "", chapters: [] });
+    });
+    return { items: items, nextCursor: result.hasNext ? String(page + 1) : "", state: "complete" };
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    return { items: [], nextCursor: "", state: "partial" };
+  }
+}
+
+async function catalogBrowse(context, query) {
+  query = query || {};
+  var feed = query.feed || "recent";
+  var limit = query.limit && query.limit > 0 ? Math.min(Math.floor(query.limit), 200) : 50;
+  var page = Math.max(1, parseInt(query.cursor, 10) || 1);
+  try {
+    var sort = feed === "popular" ? "views" : "latest";
+    var result = await fetchComicList(context, sort, page);
+    var items = result.rows.slice(0, limit).map(function (r) {
+      return buildSeriesItem({ slug: r.slug, title: r.title, coverUrl: r.coverUrl, description: "", chapters: [] });
+    });
+    return { items: items, nextCursor: result.hasNext ? String(page + 1) : "", state: "complete" };
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    return { items: [], nextCursor: "", state: "partial" };
+  }
+}
+
+async function catalogRead(context, query) {
+  query = query || {};
+  var nativeId = String(query.nativeId || "").trim();
+  var details = query.details || [];
+  if (!nativeId) {
+    return {
+      ref: { providerId: CATALOG_PROVIDER, type: "manga", nativeId: "unknown" },
+      kindId: SERIES_KIND,
+      name: "Unknown",
+      fields: {},
+      childCount: 0
+    };
+  }
+  try {
+    var comic = await fetchComic(context, nativeId);
+    var item = buildSeriesItem(comic);
+    item.ref = { providerId: CATALOG_PROVIDER, type: query.type || "manga", nativeId: nativeId };
+    if (details.indexOf("children") !== -1) {
+      item.children = comic.chapters.map(buildChapterItem);
+    }
+    item.childCount = comic.chapters.length;
+    return item;
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    return {
+      ref: { providerId: CATALOG_PROVIDER, type: query.type || "manga", nativeId: nativeId },
+      kindId: SERIES_KIND,
+      name: "Unknown",
+      fields: {},
+      childCount: 0
+    };
+  }
+}
+
+// ---------- Source provider ----------
+
+async function sourceSearch(context, query) {
+  query = query || {};
+  var q = query.q ? String(query.q).trim() : (query.text ? String(query.text).trim() : "");
+  if (!q) return { items: [], nextCursor: "", state: "complete" };
+  var limit = query.limit ? Math.min(Math.max(query.limit, 1), 200) : 24;
+  try {
+    var result = await searchComics(context, q, 1);
+    var items = result.rows.slice(0, limit).map(function (r) {
+      return { ref: sourceRefFor("manga", r.slug), name: r.title };
+    });
+    return { items: items, nextCursor: "", state: "complete" };
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    return { items: [], nextCursor: "", state: "complete" };
+  }
+}
+
+async function sourceRead(context, ref) {
+  ref = ref || {};
+  var nativeId = String(ref.nativeId || "").trim();
+  if (!nativeId || nativeId === "unknown") {
+    return { ref: sourceRefFor("manga", "unknown"), name: "Unknown" };
+  }
+  try {
+    var comic = await fetchComic(context, nativeId);
+    return { ref: sourceRefFor("manga", comic.slug), name: comic.title || humanizeSlug(comic.slug) };
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    return { ref: sourceRefFor("manga", "unknown"), name: "Unknown" };
+  }
+}
+
+async function sourceList(context, ref) {
+  ref = ref || {};
+  var nativeId = String(ref.nativeId || "").trim();
+  var choices = { quality: [{ id: "pages", label: "Pages" }] };
+  if (!nativeId) return { installments: [], choices: choices };
+  try {
+    var comic = await fetchComic(context, nativeId);
+    var installments = comic.chapters.map(function (ch) {
+      var inst = { name: ch.name, ref: sourceRefFor("chapter", ch.nativeId) };
+      if (ch.number > 0) inst.number = ch.number;
+      return inst;
+    });
+    return { installments: installments, choices: choices };
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    return { installments: [], choices: choices };
+  }
+}
+
+async function sourceFind(context, ref) {
+  ref = ref || {};
+  var nativeId = String(ref.nativeId || "");
+  if (!parseChapterNativeId(nativeId)) return { items: [], state: "missing" };
+  try {
+    var pages = await chapterPagesCached(context, nativeId);
+    return {
+      items: [{
+        id: "pages",
+        capabilities: ["pages"],
+        origin: "http",
+        expiresAt: futureIso(30),
+        tracks: [],
+        ranges: [],
+        pages: pages.map(function (p) { return { id: p.id, name: p.name }; })
+      }],
+      state: "complete"
+    };
+  } catch (e) {
+    if (e && e.code === "challenge") throw e;
+    return { items: [], state: "missing" };
+  }
+}
+
+function normalizeExpiry(handle) {
+  var exp = handle && handle.expiresAt;
+  var t = exp ? Date.parse(exp) : NaN;
+  if (!isFinite(t) || t <= Date.now() + 1000) return futureIso(30);
+  if (t > Date.now() + 23 * 3600 * 1000) return new Date(Date.now() + 23 * 3600 * 1000).toISOString();
+  return exp;
+}
+
+async function sourceResolve(context, input) {
+  input = input || {};
+  var ref = input.ref || {};
+  var nativeId = String(ref.nativeId || "");
+  var pageId = input.pageId !== undefined && input.pageId !== null ? String(input.pageId) : "";
+  var sourceId = String(input.sourceId || "pages");
+
+  if (!nativeId) {
+    var probe = await caye.http({ url: baseUrl(context) + "/", mode: "handle", timeoutMs: 15000 });
+    if (!probe || !probe.handle) throw { code: "unavailable", message: "Could not open page handle." };
+    return {
+      id: sourceId,
+      capabilities: ["pages"],
+      origin: "http",
+      expiresAt: normalizeExpiry(probe.handle),
+      handle: probe.handle,
+      tracks: [],
+      ranges: []
+    };
+  }
+
+  var pages = await chapterPagesCached(context, nativeId);
+  var page = null;
+  if (pageId) {
+    for (var i = 0; i < pages.length; i++) if (pages[i].id === pageId) { page = pages[i]; break; }
+  }
+  if (!page) page = pages[0];
+  if (!page) throw { code: "not-found", message: "Requested page was not found." };
+
+  var res = await caye.http({ url: page.url, mode: "handle", timeoutMs: 30000 });
+  if (!res || !res.handle) throw { code: "unavailable", message: "Could not open image handle." };
+  return {
+    id: sourceId,
+    capabilities: ["pages"],
+    origin: "http",
+    expiresAt: normalizeExpiry(res.handle),
+    handle: res.handle,
+    tracks: [],
+    ranges: []
+  };
+}
+
+// ---------- Tools ----------
+
+async function actionRun(context, input) {
+  input = input || {};
+  var actionId = input.actionId || "";
+  if (actionId === LOGIN_ACTION) throw makeChallengeError(baseUrl(context) + "/");
+  if (actionId === CHECK_ACTION) {
+    try {
+      var page = await fetchPage(context, baseUrl(context) + "/");
+      var ok = page && page.status >= 200 && page.status < 400;
+      return { kind: "text", text: ok ? "Read Comics Online reachable." : "Check failed (HTTP " + String(page.status) + ")." };
+    } catch (e) {
+      if (e && e.code === "challenge") throw e;
+      return { kind: "text", text: "Connection failed: " + String(e.message || e) };
+    }
+  }
+  return { kind: "text", text: "Unknown action." };
+}
+
+caye.register(CATALOG_PROVIDER, {
+  catalog: { spec: catalogSpec, find: catalogFind, read: catalogRead, browse: catalogBrowse }
+});
+
+caye.register(SOURCE_PROVIDER, {
+  source: { search: sourceSearch, read: sourceRead, list: sourceList, find: sourceFind, resolve: sourceResolve }
+});
+
+caye.register(TOOLS_PROVIDER, {
+  action: { run: actionRun }
+});
