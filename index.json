@@ -26,13 +26,13 @@
     {
       "pluginId": "v.rutrackerplugin",
       "name": "RuTracker.org",
-      "version": "0.1.2",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.rutrackerplugin-0.1.2/v.rutrackerplugin-0.1.2.caye.zip",
-      "digest": "sha256:a294eeafaf49820ae5f15d611506d325a46a09e967afc6729d979463a6daa33e",
+      "version": "0.1.3",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.rutrackerplugin-0.1.3/v.rutrackerplugin-0.1.3.caye.zip",
+      "digest": "sha256:876525d4d72743a0c3ff5a75f5b9d88eea9f158fa207632df3c6e1f7473897ec",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search and download torrents from RuTracker.org (requires login).",
-      "notes": "Fix: replace username/password login with browser cookie authentication (cf_clearance + bb_session), because RuTracker is behind Cloudflare Managed Challenge that blocks HTTP login. Users must export cookies from their browser.",
+      "notes": "Fix: use Caye's native cookie/challenge handler instead of manual credentials. Throw challenge error so Caye opens a browser window for Cloudflare verification and saves session cookies automatically.",
       "tags": [
         "torrents",
         "music",

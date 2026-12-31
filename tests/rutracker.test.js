@@ -71,7 +71,7 @@ function makeContext(overrides) {
   var config = overrides && overrides.config ? overrides.config : {};
   var shared = overrides && overrides.shared ? overrides.shared : {};
   return {
-    config: Object.assign({ cookies: "cf_clearance=test123; bb_session=abc456", userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/146.0.0.0 Safari/537.36" }, config),
+    config: Object.assign({ siteUrl: "https://rutracker.org" }, config),
     shared: shared,
     http: function (opts) { return fixtureResponse(opts.url, opts); },
     cache: {
@@ -224,14 +224,10 @@ async function main() {
     assertOk(res.pageUrl.indexOf("magnet:") === 0, "pageUrl carries magnet");
   });
 
-  await test("action.run check returns OK", async function () {
-    var res = await api.actionRun(ctx, { actionId: "v.rutrackerplugin:check" });
-    assertOk(res.kind === "text", "text result");
-    assertOk(res.text.indexOf("OK") !== -1, "contains OK");
-  });
-
   await test("action.run unknown action returns message", async function () {
-    var res = await api.actionRun(ctx, { actionId: "unknown" });
+    var ctx2 = makeContext({ config: { siteUrl: "https://rutracker.org" }, shared: {} });
+    var api2 = loadBackend(ctx2);
+    var res = await api2.actionRun(ctx2, { actionId: "unknown" });
     assertOk(res.kind === "text", "text result");
   });
 
@@ -282,14 +278,38 @@ async function main() {
     }
   });
 
-  await test("challenge returns partial", async function () {
+  await test("challenge throws challenge error", async function () {
     mockState.mode = "challenge";
-    var badCtx = makeContext({ config: { cookies: "cf_clearance=bad; bb_session=bad", siteUrl: "https://rutracker.org" }, shared: {} });
+    var badCtx = makeContext({ config: { siteUrl: "https://rutracker.org" }, shared: {} });
     var badApi = loadBackend(badCtx);
-    var res = await badApi.acquisitionFind(badCtx, { text: "Nier", limit: 5 });
-    assertOk(res.state === "partial", "state is partial on challenge");
-    assertArray(res.items);
+    var thrown = null;
+    try {
+      await badApi.acquisitionFind(badCtx, { text: "Nier", limit: 5 });
+    } catch (e) {
+      thrown = e;
+    }
+    assertOk(thrown && thrown.code === "challenge", "throws challenge error");
     mockState.mode = "fixtures";
+  });
+
+  await test("action.run login throws challenge", async function () {
+    var ctx = makeContext({ config: { siteUrl: "https://rutracker.org" }, shared: {} });
+    var api = loadBackend(ctx);
+    var thrown = null;
+    try {
+      await api.actionRun(ctx, { actionId: "v.rutrackerplugin:login" });
+    } catch (e) {
+      thrown = e;
+    }
+    assertOk(thrown && thrown.code === "challenge", "login throws challenge");
+  });
+
+  await test("action.run check returns OK", async function () {
+    var ctx = makeContext({ config: { siteUrl: "https://rutracker.org" }, shared: {} });
+    var api = loadBackend(ctx);
+    var res = await api.actionRun(ctx, { actionId: "v.rutrackerplugin:check" });
+    assertOk(res.kind === "text", "text result");
+    assertOk(res.text.indexOf("OK") !== -1, "contains OK");
   });
 
   process.stdout.write("\n" + passed + " passed, " + failed + " failed\n");
