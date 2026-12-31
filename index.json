@@ -26,13 +26,13 @@
     {
       "pluginId": "v.rutrackerplugin",
       "name": "RuTracker.org",
-      "version": "0.1.0",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.rutrackerplugin-0.1.0/v.rutrackerplugin-0.1.0.caye.zip",
-      "digest": "sha256:eefe979296a452e89fd975c8128a2d829da27954d7ef66b13cb18eca103c1cdd",
+      "version": "0.1.1",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.rutrackerplugin-0.1.1/v.rutrackerplugin-0.1.1.caye.zip",
+      "digest": "sha256:71bd8b2aed04a6cf0558c80d8530d9565f93a6fd942b3d58b6baa5e6137e1af7",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search and download torrents from RuTracker.org (requires login).",
-      "notes": "Initial release: RuTracker.org downloads provider with login session caching.",
+      "notes": "Fix: resolve direct download URLs with authentication cookies so Caye download manager can fetch .torrent files. Add guard to skip entries without valid dl.php links.",
       "tags": [
         "torrents",
         "music",
