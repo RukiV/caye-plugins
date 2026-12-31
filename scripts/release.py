@@ -42,6 +42,12 @@ PLUGINS = {
         "tags": ["music", "soundtracks", "vgm", "metadata"],
         "capabilities": ["metadata", "tool"],
     },
+    "rutracker": {
+        "dir": "rutracker",
+        "expectedId": "v.rutrackerplugin",
+        "tags": ["torrents", "music", "movies", "downloads"],
+        "capabilities": ["downloads", "tool"],
+    },
 }
 
 DEFAULT_KEY_WSL = "/mnt/c/Users/v/.caye-keys/release.hex"

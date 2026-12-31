@@ -1,0 +1,98 @@
+{
+  "id": "v.rutrackerplugin",
+  "name": "RuTracker.org",
+  "description": "Search and download torrents from RuTracker.org (requires login).",
+  "publisher": "V's Extentions",
+  "version": "0.1.0",
+  "releaseNotes": "Initial release: RuTracker.org downloads provider with login session caching.",
+  "license": "MIT",
+  "sdk": "^1.0.0",
+  "backend": "backend.js",
+  "resourceClass": "ordinary",
+  "dataVersion": 1,
+  "permissions": [
+    "http:*",
+    "cache",
+    "library.read"
+  ],
+  "connectionFields": [
+    {
+      "id": "siteUrl",
+      "label": "RuTracker URL",
+      "kind": "url",
+      "required": false,
+      "default": "https://rutracker.org"
+    },
+    {
+      "id": "username",
+      "label": "Username",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "id": "password",
+      "label": "Password",
+      "kind": "text",
+      "required": true
+    },
+    {
+      "id": "format",
+      "label": "Preferred download format",
+      "kind": "choice",
+      "required": false,
+      "default": "magnet",
+      "options": [
+        {
+          "value": "magnet",
+          "label": "Magnet link"
+        },
+        {
+          "value": "torrent",
+          "label": "Torrent file (.torrent)"
+        }
+      ]
+    }
+  ],
+  "providers": [
+    {
+      "id": "v.rutrackerplugin:downloads",
+      "name": "RuTracker Downloads",
+      "methods": [
+        "acquisition.find",
+        "acquisition.resolve"
+      ],
+      "kinds": [],
+      "connectionScopes": [
+        "server"
+      ],
+      "connectionGroup": "rutracker",
+      "smartFilters": [
+        "text",
+        "best"
+      ]
+    },
+    {
+      "id": "v.rutrackerplugin:tools",
+      "name": "RuTracker Tools",
+      "methods": [
+        "action.run"
+      ],
+      "kinds": [],
+      "connectionScopes": [
+        "server"
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "v.rutrackerplugin:check",
+      "name": "Check RuTracker connection",
+      "providerId": "v.rutrackerplugin:tools",
+      "target": "none",
+      "inputFields": [],
+      "resultFields": [],
+      "durable": false
+    }
+  ],
+  "kinds": []
+}

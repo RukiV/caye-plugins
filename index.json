@@ -24,6 +24,28 @@
       "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.khinsiderplugin.svg"
     },
     {
+      "pluginId": "v.rutrackerplugin",
+      "name": "RuTracker.org",
+      "version": "0.1.0",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.rutrackerplugin-0.1.0/v.rutrackerplugin-0.1.0.caye.zip",
+      "digest": "sha256:893a7e4f07cb1f5b1a77c5ad85970a6987ce80ddd555ddb81e8a1574868a723e",
+      "publisher": "V's Extentions",
+      "sdk": "^1.0.0",
+      "description": "Search and download torrents from RuTracker.org (requires login).",
+      "notes": "Initial release: RuTracker.org downloads provider with login session caching.",
+      "tags": [
+        "torrents",
+        "music",
+        "movies",
+        "downloads"
+      ],
+      "capabilities": [
+        "downloads",
+        "tool"
+      ],
+      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.rutrackerplugin.svg"
+    },
+    {
       "pluginId": "v.vgmdbplugin",
       "name": "VGMdb",
       "version": "0.1.1",
