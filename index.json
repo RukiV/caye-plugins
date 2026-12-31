@@ -4,13 +4,13 @@
     {
       "pluginId": "v.batcaveplugin",
       "name": "Batcave.biz Comics",
-      "version": "0.2.0",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.2.0/v.batcaveplugin-0.2.0.caye.zip",
-      "digest": "sha256:d43d3e7657719519837abd455ed6782c85473c461f52a3bed5644c9a4016cf14",
+      "version": "0.2.1",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.2.1/v.batcaveplugin-0.2.1.caye.zip",
+      "digest": "sha256:46422bfdeb85e8870222c1075faf00b95ea7aa7869a5ad64f6c834e4532e0316",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search, read, and download comics from batcave.biz.",
-      "notes": "Full reader overhaul: real /search and /comix parsing, window.__DATA__ chapter lists, SHA-256 proof-of-work page API, manga series/chapter kinds, and per-page image downloads. Solve the Batcave guard via the Login action first.",
+      "notes": "Fix Cloudflare/guard login sharing: Login/Check actions now share the catalog/downloads server connection so the passed-check cookie is reused. Align HTTP headers with the host client and mark every item complete.",
       "tags": [
         "comics",
         "cbr",
