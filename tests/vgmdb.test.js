@@ -305,7 +305,7 @@ async function main() {
     assert.strictEqual(album.fields["caye.music:edition"].text, "Commercial, Limited Edition");
     assert.strictEqual(album.fields["caye.music:label"].text, "DigiCube");
     assert.deepStrictEqual(plain(album.fields["caye.music:tags"].list.map((x) => x.text)), ["Arrangement", "PlayStation"]);
-    assert.strictEqual(album.fields["caye.music:albumArtist"].text, "Nobuo Uematsu");
+    assert.strictEqual(album.fields["caye.music:albumArtist"].text, "Nobuo Uematsu, Sample Performer");
     assert.strictEqual(album.fields["caye.music:runtime"].number, 741);
     assert.strictEqual(album.artwork.length, 1);
     assert.strictEqual(album.artwork[0].role, "cover");
@@ -325,7 +325,7 @@ async function main() {
     assert.strictEqual(album.children[2].name, "Eyes On Me");
     assert.strictEqual(album.children[2].fields["caye.music:disc"].number, 2);
     assert.strictEqual(album.children[2].fields["caye.music:discTitle"].text, "Special Bonus");
-    assert(album.relations.some((r) => r.kind === "album_artist" && r.target.ref.type === "artist" && r.target.ref.nativeId === "77" && r.target.name === "Nobuo Uematsu"));
+    assert(album.relations.some((r) => r.kind === "composer" && r.target.ref.type === "artist" && r.target.ref.nativeId === "77" && r.target.name === "Nobuo Uematsu"));
     const rel = album.relations.find((r) => r.target.ref.nativeId === "77");
     assert.strictEqual(rel.target.kindId, "caye.music:artist");
     assert.strictEqual(rel.target.ids.vgmdbid, "77");
@@ -375,7 +375,7 @@ async function main() {
     assert.strictEqual(track.name, "Eyes On Me");
     assert.strictEqual(track.fields["caye.music:disc"].number, 2);
     assert.strictEqual(track.fields["caye:number"].number, 1);
-    assert.strictEqual(track.fields["caye.music:artist"].text, "Nobuo Uematsu");
+    assert.strictEqual(track.fields["caye.music:artist"].text, "Nobuo Uematsu, Sample Performer");
     assert.strictEqual(httpLog.filter((h) => h.url.includes("/artist/")).length, 0);
     assert(track.artwork && track.artwork[0].url === "https://media.vgm.io/albums/97/79/79-1266845684.jpg");
   });

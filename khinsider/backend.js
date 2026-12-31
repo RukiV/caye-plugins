@@ -1844,7 +1844,7 @@ async function acquisitionResolve(context, input) {
     group: albumSlug(cleanId),
     pageUrl: trackPageUrl(base, cleanId),
     itemIds: [],
-    best: true,
+    best: isKhinsiderId,
     confirmed: isKhinsiderId
   });
 }
