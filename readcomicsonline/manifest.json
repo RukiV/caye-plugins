@@ -3,8 +3,8 @@
   "name": "Read Comics Online",
   "description": "Read DC, Marvel and other comics from readcomicsonline.ru in Caye's manga reader.",
   "publisher": "V's Extentions",
-  "version": "0.1.2",
-  "releaseNotes": "Fix comic detail opening: return a schema-safe series Item (chapters are served by the source provider), clamp field lengths, secure cover URLs, and make source.list tolerate chapter refs and long names.",
+  "version": "0.1.3",
+  "releaseNotes": "Fix chapter list and reader: chapter refs now store the full site path, chapter rows are parsed from the current markup (CTA buttons ignored), reader images are read from #reader-all with lazy-URL resolution and 1-based page ids, and the source connection no longer requires a separate login. source.list returns the standard pages choices shape.",
   "license": "MIT",
   "sdk": "^1.0.0",
   "backend": "backend.js",
@@ -45,12 +45,16 @@
         {
           "id": "recent",
           "name": "Latest",
-          "kindIds": ["caye.manga:manga"]
+          "kindIds": [
+            "caye.manga:manga"
+          ]
         },
         {
           "id": "popular",
           "name": "Popular",
-          "kindIds": ["caye.manga:manga"]
+          "kindIds": [
+            "caye.manga:manga"
+          ]
         }
       ]
     },
@@ -71,8 +75,7 @@
       "connectionScopes": [
         "server"
       ],
-      "connectionGroup": "rco",
-      "requiresConnection": true
+      "connectionGroup": "rco"
     },
     {
       "id": "v.readcomicsonlineplugin:tools",

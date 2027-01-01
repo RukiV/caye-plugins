@@ -185,17 +185,47 @@ function comicSlugFromPath(pathname) {
 }
 
 function chapterNativeId(slug, chapterPath) {
-  return slug + "/" + chapterPath;
+  return "comic/" + slug + "/" + chapterPath;
 }
 
+// Chapter refs are the chapter's site-relative path, e.g. "comic/<slug>/<n>".
+// Accept the legacy "<slug>/<n>" form as well.
 function parseChapterNativeId(nativeId) {
-  var s = String(nativeId || "");
-  var slash = s.indexOf("/");
-  if (slash === -1) return null;
-  var slug = s.slice(0, slash);
-  var chapterPath = s.slice(slash + 1);
-  if (!/^[a-z0-9][a-z0-9-]*$/i.test(slug) || !chapterPath) return null;
-  return { slug: slug, chapterPath: chapterPath };
+  var s = String(nativeId || "").trim().replace(/^\/+/, "").split("#")[0].split("?")[0];
+  if (!s) return null;
+  if (/^(comic|reader)\//i.test(s)) return { readerPath: s };
+  if (s.indexOf("/") !== -1) return { readerPath: "comic/" + s };
+  return null;
+}
+
+function resolvePageUrl(base, pageUrl, u) {
+  u = String(u || "").trim();
+  if (!u) return "";
+  if (/^https?:\/\//i.test(u)) return u;
+  if (u.indexOf("//") === 0) return "https:" + u;
+  var root = String(base || "").replace(/\/+$/, "");
+  if (u.charAt(0) === "/") return root + u;
+  var dir = String(pageUrl || "").split("#")[0].split("?")[0].replace(/\/[^/]*$/, "/");
+  return dir + u.replace(/^\.\//, "");
+}
+
+function pageIdFor(url, index) {
+  return url && url.length <= 200 ? url : String(index + 1);
+}
+
+function pickPage(pages, pageId) {
+  if (!pages || !pages.length) return null;
+  if (pageId === undefined || pageId === null || pageId === "") return pages[0];
+  var key = String(pageId);
+  for (var i = 0; i < pages.length; i++) {
+    if (pages[i].id === key || pages[i].url === key) return pages[i];
+  }
+  if (/^\d+$/.test(key)) {
+    var n = parseInt(key, 10);
+    if (n >= 1 && n <= pages.length) return pages[n - 1];
+    if (n >= 0 && n < pages.length) return pages[n];
+  }
+  return pages[0];
 }
 
 function guessCover(base, slug) {
@@ -302,22 +332,34 @@ function parseChapters(html, slug) {
   var body = String(html || "");
   var out = [];
   var seen = {};
-  var escSlug = String(slug).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  var re = new RegExp(
-    "<a\\b[^>]*?href=[\"']([^\"']*?\\/comic\\/" + escSlug + "\\/([^\"'?#]+))[\"'][^>]*>([\\s\\S]*?)<\\/a>",
-    "gi"
-  );
+  var ctaRe = /^(read first|start reading|read now|first|last|next|prev|previous)$/i;
+  var re = /<a\b[^>]*?href=["']([^"']+)["'][^>]*>([\s\S]*?)<\/a>/gi;
   var m;
   while ((m = re.exec(body)) !== null) {
-    var chapterPath = m[2];
-    var inner = m[3] || "";
-    if (seen[chapterPath]) continue;
-    seen[chapterPath] = true;
+    var href = m[1];
+    var pathname = pathOf(href);
+    if (!pathname) continue;
+    var seg = pathname.split("/").filter(Boolean);
+    // Chapter rows point at /comic/<slug>/<chapter> (exactly 3 segments).
+    if (seg[0] !== "comic" || seg[1] !== slug || seg.length !== 3) continue;
+    var fullPath = seg.join("/");
+    if (seen[fullPath]) continue;
+
+    var inner = m[2] || "";
+    var rawText = cleanText(inner);
+    // Sidebar CTA buttons ("Read First", "Start Reading") point at the same
+    // chapter URL as the real row but must not claim it before the list row.
+    if (ctaRe.test(rawText)) continue;
 
     var name = "";
-    var brandM = inner.match(/class="[^"]*text-brand-400[^"]*"[^>]*>([\s\S]*?)<\//i);
-    if (brandM) name = cleanText(brandM[1]);
-    if (!name) name = cleanText(inner);
+    var titleM = inner.match(/font-medium[^>]*>([\s\S]*?)<\/span>/i);
+    if (titleM) name = cleanText(titleM[1]);
+    if (!name) {
+      var brandM = inner.match(/class="[^"]*text-brand-400[^"]*"[^>]*>([\s\S]*?)<\//i);
+      if (brandM) name = cleanText(brandM[1]);
+    }
+    if (!name) name = rawText;
+
     var date = "";
     var dateM = inner.match(/class="[^"]*text-slate-500[^"]*"[^>]*>([\s\S]*?)<\//i);
     if (dateM) date = cleanText(dateM[1]);
@@ -327,13 +369,15 @@ function parseChapters(html, slug) {
       if (dM) date = dM[1];
     }
     if (date) name = name.replace(new RegExp(date.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i"), "").trim();
-    if (!name) name = "Chapter " + chapterPath;
+    if (!name) name = humanizeSlug(seg[2]);
 
+    seen[fullPath] = true;
     out.push({
-      chapterPath: chapterPath,
-      nativeId: chapterNativeId(slug, chapterPath),
-      name: name,
-      number: parseChapterNumber(name, chapterPath),
+      chapterPath: seg[2],
+      path: fullPath,
+      nativeId: fullPath,
+      name: clip(name, 500),
+      number: parseChapterNumber(name, seg[2]),
       date: date
     });
   }
@@ -433,16 +477,27 @@ function parseComicPage(html, base, slug) {
 }
 
 function pageNumberFromUrl(url) {
-  var m = String(url || "").match(/(\d+)\.(?:jpe?g|png|webp)(?:\?|$)/i);
-  return m ? parseInt(m[1], 10) : 0;
+  var file = String(url || "").split("?")[0].split("/").pop() || "";
+  var lead = file.match(/^(\d{1,4})(?:[-_. ]|$)/);
+  if (lead) return parseInt(lead[1], 10);
+  var tail = file.match(/(\d+)\.(?:jpe?g|png|webp)$/i);
+  return tail ? parseInt(tail[1], 10) : 0;
 }
 
-function parseReaderPages(html, base) {
+function parseReaderPages(html, base, pageUrl) {
   var body = String(html || "");
   var found = {};
   var order = [];
 
-  var re = /((?:https?:)?\/\/[a-z0-9.\-]+)?(\/uploads\/manga\/[^"'\s<>]+?\/chapters\/[^"'\s<>]+?\.(?:jpe?g|png|webp))/gi;
+  function add(rawUrl) {
+    var abs = resolvePageUrl(base, pageUrl, rawUrl);
+    if (!abs || abs.indexOf("data:") === 0) return;
+    if (/\/images\/|logo|banner|avatar|icon|favicon|cover_/i.test(abs)) return;
+    if (!found[abs]) { found[abs] = true; order.push(abs); }
+  }
+
+  // Direct CDN/upload paths anywhere in the page.
+  var re = /((?:https?:)?\/\/[a-z0-9.\-]+)?(\/uploads\/[^\s"'<>]+?\.(?:jpe?g|png|webp))/gi;
   var m;
   while ((m = re.exec(body)) !== null) {
     var host = m[1] || "";
@@ -450,24 +505,19 @@ function parseReaderPages(html, base) {
     var url;
     if (host.indexOf("//") === 0) url = "https:" + host + path;
     else if (host.indexOf("http") === 0) url = host + path;
-    else url = absoluteUrl(base, path);
-    if (!found[url]) { found[url] = true; order.push(url); }
+    else url = path;
+    add(url);
   }
 
-  if (!order.length) {
-    var anchor = body.indexOf('id="reader-all"');
-    if (anchor === -1) anchor = body.indexOf('id="readerall"');
-    var region = anchor === -1 ? body : body.slice(anchor, anchor + 400000);
-    var imgRe = /<img\b[^>]*>/gi;
-    var im;
-    while ((im = imgRe.exec(region)) !== null) {
-      var u = imgRealUrl(im[0]);
-      if (!u) continue;
-      var abs = absoluteUrl(base, u);
-      if (!abs || abs.indexOf("data:") === 0) continue;
-      if (/\/images\/|logo|banner|avatar|icon|cover_/i.test(abs)) continue;
-      if (!found[abs]) { found[abs] = true; order.push(abs); }
-    }
+  // Container-scoped <img> tags (current theme renders all pages inside #reader-all).
+  var anchor = body.indexOf('id="reader-all"');
+  if (anchor === -1) anchor = body.indexOf('id="readerall"');
+  if (anchor === -1) anchor = body.indexOf('id="reader-page"');
+  var region = anchor === -1 ? body : body.slice(anchor, anchor + 600000);
+  var imgRe = /<img\b[^>]*>/gi;
+  var im;
+  while ((im = imgRe.exec(region)) !== null) {
+    add(imgRealUrl(im[0]));
   }
 
   order.sort(function (a, b) {
@@ -478,7 +528,7 @@ function parseReaderPages(html, base) {
   });
 
   return order.map(function (url, i) {
-    return { id: String(i), name: "Page " + (i + 1), url: url };
+    return { id: pageIdFor(url, i), name: "Page " + (i + 1), url: url };
   });
 }
 
@@ -510,9 +560,10 @@ async function fetchChapterPages(context, nativeId) {
   var parsed = parseChapterNativeId(nativeId);
   if (!parsed) throw { code: "not-found", message: "Invalid chapter reference." };
   var base = baseUrl(context);
-  var url = base + "/comic/" + parsed.slug + "/" + parsed.chapterPath;
+  var url = base + "/" + parsed.readerPath;
   var res = await fetchPage(context, url);
-  var pages = parseReaderPages(res.body, base);
+  var pageUrl = res.finalUrl || url;
+  var pages = parseReaderPages(res.body, base, pageUrl);
   if (!pages.length) throw { code: "unavailable", message: "No readable pages found for this chapter." };
   return pages;
 }
@@ -675,10 +726,10 @@ async function sourceRead(context, ref) {
 async function sourceList(context, ref) {
   ref = ref || {};
   var rawId = String(ref.nativeId || "").trim();
-  var choices = { quality: [{ id: "pages", label: "Pages" }] };
-  if (!rawId) return { installments: [], choices: choices };
-  var chapterRef = parseChapterNativeId(rawId);
-  var slug = chapterRef ? chapterRef.slug : rawId;
+  var emptyChoices = {};
+  if (!rawId) return { installments: [], choices: emptyChoices };
+  var norm = parseChapterNativeId(rawId);
+  var slug = norm ? norm.readerPath.split("/")[1] : rawId;
   try {
     var comic = await fetchComic(context, slug);
     var installments = comic.chapters.map(function (ch) {
@@ -689,10 +740,10 @@ async function sourceList(context, ref) {
       if (ch.number > 0 && isFinite(ch.number)) inst.number = ch.number;
       return inst;
     });
-    return { installments: installments, choices: choices };
+    return { installments: installments, choices: emptyChoices };
   } catch (e) {
     if (e && e.code === "challenge") throw e;
-    return { installments: [], choices: choices };
+    return { installments: [], choices: emptyChoices };
   }
 }
 
@@ -706,7 +757,7 @@ async function sourceFind(context, ref) {
       items: [{
         id: "pages",
         capabilities: ["pages"],
-        origin: "http",
+        origin: "pages",
         expiresAt: futureIso(30),
         tracks: [],
         ranges: [],
@@ -741,7 +792,7 @@ async function sourceResolve(context, input) {
     return {
       id: sourceId,
       capabilities: ["pages"],
-      origin: "http",
+      origin: "pages",
       expiresAt: normalizeExpiry(probe.handle),
       handle: probe.handle,
       tracks: [],
@@ -750,19 +801,22 @@ async function sourceResolve(context, input) {
   }
 
   var pages = await chapterPagesCached(context, nativeId);
-  var page = null;
-  if (pageId) {
-    for (var i = 0; i < pages.length; i++) if (pages[i].id === pageId) { page = pages[i]; break; }
-  }
-  if (!page) page = pages[0];
+  var page = pickPage(pages, pageId);
   if (!page) throw { code: "not-found", message: "Requested page was not found." };
 
-  var res = await caye.http({ url: page.url, mode: "handle", timeoutMs: 30000 });
+  var norm = parseChapterNativeId(nativeId);
+  var referer = norm ? baseUrl(context) + "/" + norm.readerPath : baseUrl(context) + "/";
+  var res = await caye.http({
+    url: page.url,
+    mode: "handle",
+    timeoutMs: 30000,
+    headers: { Referer: referer }
+  });
   if (!res || !res.handle) throw { code: "unavailable", message: "Could not open image handle." };
   return {
     id: sourceId,
     capabilities: ["pages"],
-    origin: "http",
+    origin: "pages",
     expiresAt: normalizeExpiry(res.handle),
     handle: res.handle,
     tracks: [],

@@ -48,13 +48,13 @@
     {
       "pluginId": "v.readcomicsonlineplugin",
       "name": "Read Comics Online",
-      "version": "0.1.2",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.readcomicsonlineplugin-0.1.2/v.readcomicsonlineplugin-0.1.2.caye.zip",
-      "digest": "sha256:af5e2663dd84028a3235bff75b1886bf76fe9d51d27a2c3bfac038c0e384e93a",
+      "version": "0.1.3",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.readcomicsonlineplugin-0.1.3/v.readcomicsonlineplugin-0.1.3.caye.zip",
+      "digest": "sha256:11f1c0382696501d9d1520aadad44d8da2e5ef403a344fbf4f9e185cc8ca47bd",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Read DC, Marvel and other comics from readcomicsonline.ru in Caye's manga reader.",
-      "notes": "Fix comic detail opening: return a schema-safe series Item (chapters are served by the source provider), clamp field lengths, secure cover URLs, and make source.list tolerate chapter refs and long names.",
+      "notes": "Fix chapter list and reader: chapter refs now store the full site path, chapter rows are parsed from the current markup (CTA buttons ignored), reader images are read from #reader-all with lazy-URL resolution and 1-based page ids, and the source connection no longer requires a separate login. source.list returns the standard pages choices shape.",
       "tags": [
         "comics",
         "reader",

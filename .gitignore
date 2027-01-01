@@ -25,3 +25,6 @@ Thumbs.db
 node_modules/
 __pycache__/
 *.pyc
+
+# Browser Save-As asset folders for HTML fixtures (tests parse HTML only)
+tests/fixtures/*_files/

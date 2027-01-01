@@ -287,14 +287,15 @@ async function main() {
     assertEqual(res.ref.providerId, "v.batcaveplugin:source");
   });
 
-  await test("source.list {} empty choices array; stem lists chapters", async function () {
+  await test("source.list {} empty choices; stem lists chapters", async function () {
     var empty = await api.sourceList(ctx, {});
     assertArray(empty.installments);
     assertEqual(empty.installments.length, 0);
-    assertArray(empty.choices.quality);
+    assertOk(empty.choices && typeof empty.choices === "object", "choices object");
     var res = await api.sourceList(ctx, { nativeId: "29442-batman-year-one" });
     assertEqual(res.installments.length, 2);
     assertEqual(res.installments[0].ref.type, "chapter");
+    assertOk(/^reader\/29442\//.test(res.installments[0].ref.nativeId), "reader-path chapter id");
   });
 
   await test("source.find {} missing; chapter ref returns pages", async function () {

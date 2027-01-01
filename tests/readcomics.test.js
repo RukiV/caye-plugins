@@ -191,17 +191,17 @@ async function main() {
   await test("source.list chapters with numbers", async function () {
     var empty = await api.sourceList(ctx, {});
     assertEqual(empty.installments.length, 0);
-    assertArray(empty.choices.quality);
+    assertOk(empty.choices && typeof empty.choices === "object", "choices object");
     var r = await api.sourceList(ctx, { nativeId: "batman-2016" });
     assertEqual(r.installments.length, 3);
-    var ch100 = r.installments.filter(function (i) { return i.ref.nativeId === "batman-2016/100"; })[0];
+    var ch100 = r.installments.filter(function (i) { return i.ref.nativeId === "comic/batman-2016/100"; })[0];
     assertOk(ch100, "installment exists");
     assertEqual(ch100.number, 100);
   });
 
   await test("source.find missing then pages", async function () {
     assertEqual((await api.sourceFind(ctx, {})).state, "missing");
-    var r = await api.sourceFind(ctx, { nativeId: "batman-2016/100" });
+    var r = await api.sourceFind(ctx, { nativeId: "comic/batman-2016/100" });
     assertEqual(r.state, "complete");
     assertEqual(r.items[0].id, "pages");
     assertOk(r.items[0].capabilities.indexOf("pages") !== -1);
@@ -212,7 +212,7 @@ async function main() {
     var probe = await api.sourceResolve(ctx, {});
     assertOk(probe.handle);
     assertEqual(probe.id, "pages");
-    var r = await api.sourceResolve(ctx, { ref: { nativeId: "batman-2016/100" }, sourceId: "pages", pageId: "2" });
+    var r = await api.sourceResolve(ctx, { ref: { nativeId: "comic/batman-2016/100" }, sourceId: "pages", pageId: "2" });
     assertOk(r.handle);
     assertEqual(r.id, "pages");
   });
