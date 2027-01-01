@@ -246,18 +246,55 @@ function comicPageUrl(context, stem) {
 }
 
 function buildChapterNativeId(stem, chapter) {
-  return stem + "/" + chapter.id + (chapter.xhash || "");
+  var comicId = (chapter && chapter.newsId) || comicIdFromStem(stem);
+  return "reader/" + comicId + "/" + chapter.id + (chapter.xhash || "");
 }
 
+// Chapter refs are the site-relative reader path "reader/<newsId>/<chapterId><hash>".
+// Accept the legacy "<slug>/<chapterId><hash>" form too.
 function parseChapterNativeId(nativeId) {
-  var s = String(nativeId || "");
+  var s = String(nativeId || "").trim().replace(/^\/+/, "").split("#")[0];
+  if (!s) return null;
+  if (/^reader\//i.test(s)) {
+    var parts = s.split("/");
+    var last = parts[2] || "";
+    var m = last.match(/^(\d+)([\s\S]*)$/);
+    if (!m) return null;
+    return { readerPath: s, comicId: parts[1], chapterId: m[1], xhash: m[2] || "" };
+  }
   var slash = s.indexOf("/");
   if (slash === -1) return null;
   var stem = s.slice(0, slash);
   var suffix = s.slice(slash + 1);
-  var m = suffix.match(/^(\d+)([\s\S]*)$/);
-  if (!m || !/^\d{2,}-/.test(stem)) return null;
-  return { stem: stem, comicId: comicIdFromStem(stem), chapterId: m[1], xhash: m[2] || "", suffix: suffix };
+  var lm = suffix.match(/^(\d+)([\s\S]*)$/);
+  if (!lm || !/^\d{2,}-/.test(stem)) return null;
+  var comicId = comicIdFromStem(stem);
+  return {
+    stem: stem,
+    comicId: comicId,
+    chapterId: lm[1],
+    xhash: lm[2] || "",
+    readerPath: "reader/" + comicId + "/" + suffix
+  };
+}
+
+function pageIdFor(url, index) {
+  return url && url.length <= 200 ? url : String(index + 1);
+}
+
+function pickPage(pages, pageId) {
+  if (!pages || !pages.length) return null;
+  if (pageId === undefined || pageId === null || pageId === "") return pages[0];
+  var key = String(pageId);
+  for (var i = 0; i < pages.length; i++) {
+    if (pages[i].id === key || pages[i].url === key) return pages[i];
+  }
+  if (/^\d+$/.test(key)) {
+    var n = parseInt(key, 10);
+    if (n >= 1 && n <= pages.length) return pages[n - 1];
+    if (n >= 0 && n < pages.length) return pages[n];
+  }
+  return pages[0];
 }
 
 // ---------- Parsing ----------
@@ -579,30 +616,43 @@ async function getChapterPages(context, chapterNativeId) {
   var parsed = parseChapterNativeId(chapterNativeId);
   if (!parsed) throw { code: "not-found", message: "Invalid Batcave chapter reference." };
   var base = baseUrl(context);
-  var readerUrl = base + "/reader/" + parsed.comicId + "/" + parsed.suffix;
+  var readerPath = parsed.readerPath || ("reader/" + parsed.comicId + "/" + (parsed.suffix || parsed.chapterId));
+  var readerUrl = base + "/" + readerPath;
   var page = await fetchPage(context, readerUrl);
   var data = extractDataJson(page.body);
-  if (!data || !data.rk) throw { code: "unavailable", message: "Batcave reader data was not found." };
+  if (!data) throw { code: "unavailable", message: "Batcave reader data was not found." };
 
-  var solved = solveReaderPoW(data.rk, data.rp, data.rv);
-  var payload = {
-    news_id: data.news_id ? Number(data.news_id) : Number(parsed.comicId),
-    chapter_id: data.chapter_id ? Number(data.chapter_id) : Number(parsed.chapterId),
-    rk: data.rk,
-    rn: solved.nonce,
-    rs: solved.solution,
-    rp: data.rp || "modern",
-    hydrate: 1
-  };
-  var json = await postJson(context, base + READER_AJAX, payload, readerUrl);
-  var d = json && json.data ? json.data : {};
-  var images = Array.isArray(d.images) ? d.images : [];
-  var count = typeof d.pages === "number" && d.pages > 0 ? d.pages : images.length;
+  var rawImages = [];
+
+  // Current site embeds the signed real page list directly (rdr_ajax:false).
+  if (Array.isArray(data.images) && data.images.length) {
+    rawImages = data.images;
+  } else if (data.rk) {
+    // Older / AJAX-gated chapters require the SHA-256 proof-of-work POST.
+    var solved = solveReaderPoW(data.rk, data.rp, data.rv);
+    var payload = {
+      news_id: data.news_id ? Number(data.news_id) : Number(parsed.comicId),
+      chapter_id: data.chapter_id ? Number(data.chapter_id) : Number(parsed.chapterId),
+      rk: data.rk,
+      rn: solved.nonce,
+      rs: solved.solution,
+      rp: data.rp || "r",
+      hydrate: 1
+    };
+    var json = await postJson(context, base + READER_AJAX, payload, readerUrl);
+    var d = json && json.data ? json.data : {};
+    rawImages = Array.isArray(d.images) ? d.images : [];
+  }
+
   var out = [];
-  for (var i = 0; i < images.length && i < count; i++) {
-    var img = String(images[i] || "").trim();
+  var seen = {};
+  for (var i = 0; i < rawImages.length; i++) {
+    var img = String(rawImages[i] || "").trim();
     if (!img) continue;
-    out.push({ id: String(i), name: "Page " + (i + 1), url: absoluteUrl(base, img) });
+    var url = absoluteUrl(base, img);
+    if (seen[url]) continue;
+    seen[url] = true;
+    out.push({ id: pageIdFor(url, out.length), name: "Page " + (out.length + 1), url: url });
   }
   if (!out.length) throw { code: "unavailable", message: "Batcave returned no readable pages." };
   return out;
@@ -782,10 +832,10 @@ async function sourceRead(context, ref) {
 async function sourceList(context, ref) {
   ref = ref || {};
   var rawId = String(ref.nativeId || "").trim();
-  var choices = { quality: [{ id: "pages", label: "Pages" }] };
-  if (!rawId) return { installments: [], choices: choices };
+  var emptyChoices = {};
+  if (!rawId) return { installments: [], choices: emptyChoices };
   var chapterRef = parseChapterNativeId(rawId);
-  var slug = chapterRef ? chapterRef.stem : rawId;
+  var slug = chapterRef && chapterRef.stem ? chapterRef.stem : rawId;
   try {
     var comic = await fetchComic(context, slug);
     var installments = comic.chapters.map(function (ch) {
@@ -796,10 +846,10 @@ async function sourceList(context, ref) {
       if (ch.number > 0 && isFinite(ch.number)) inst.number = ch.number;
       return inst;
     });
-    return { installments: installments, choices: choices };
+    return { installments: installments, choices: emptyChoices };
   } catch (e) {
     if (e && e.code === "challenge") throw e;
-    return { installments: [], choices: choices };
+    return { installments: [], choices: emptyChoices };
   }
 }
 
@@ -813,7 +863,7 @@ async function sourceFind(context, ref) {
       items: [{
         id: "pages",
         capabilities: ["pages"],
-        origin: "http",
+        origin: "pages",
         expiresAt: futureIso(30),
         tracks: [],
         ranges: [],
@@ -848,7 +898,7 @@ async function sourceResolve(context, input) {
     return {
       id: sourceId,
       capabilities: ["pages"],
-      origin: "http",
+      origin: "pages",
       expiresAt: normalizeExpiry(probe.handle),
       handle: probe.handle,
       tracks: [],
@@ -857,19 +907,22 @@ async function sourceResolve(context, input) {
   }
 
   var pages = await chapterPagesCached(context, nativeId);
-  var page = null;
-  if (pageId) {
-    for (var i = 0; i < pages.length; i++) if (pages[i].id === pageId) { page = pages[i]; break; }
-  }
-  if (!page) page = pages[0];
+  var page = pickPage(pages, pageId);
   if (!page) throw { code: "not-found", message: "Requested Batcave page was not found." };
 
-  var res = await caye.http({ url: page.url, mode: "handle", timeoutMs: 30000 });
+  var norm = parseChapterNativeId(nativeId);
+  var referer = norm ? baseUrl(context) + "/" + (norm.readerPath || "") : baseUrl(context) + "/";
+  var res = await caye.http({
+    url: page.url,
+    mode: "handle",
+    timeoutMs: 30000,
+    headers: { Referer: referer }
+  });
   if (!res || !res.handle) throw { code: "unavailable", message: "Could not open Batcave image handle." };
   return {
     id: sourceId,
     capabilities: ["pages"],
-    origin: "http",
+    origin: "pages",
     expiresAt: normalizeExpiry(res.handle),
     handle: res.handle,
     tracks: [],

@@ -4,13 +4,13 @@
     {
       "pluginId": "v.batcaveplugin",
       "name": "Batcave.biz Comics",
-      "version": "0.3.0",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.3.0/v.batcaveplugin-0.3.0.caye.zip",
-      "digest": "sha256:3b96aa9d5fe7080039f9219cef2eb13d562d8e845be1c87c583365f06e878159",
+      "version": "0.3.1",
+      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.3.1/v.batcaveplugin-0.3.1.caye.zip",
+      "digest": "sha256:08ddac44608b74937ca6fb5112f7de95e53dfce688fbf972abf3c192014567f6",
       "publisher": "V's Extentions",
       "sdk": "^1.0.0",
       "description": "Search, read, and download comics from batcave.biz.",
-      "notes": "Batcave is now read-only like Read Comics Online: removed the download provider and focused on catalog + page reader. Comic detail returns a schema-safe series Item; chapters and pages come from the source provider. Cover URLs secured and fields clamped.",
+      "notes": "Fix reading: use the signed image list embedded in the reader page __DATA__.images (the PoW getChapterData flow is now only a fallback), chapter refs are full /reader/<news>/<chapter> paths, page ids and Referer image handling align with the manga reader contract, and the source connection no longer requires a separate login.",
       "tags": [
         "comics",
         "reader",

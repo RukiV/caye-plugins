@@ -3,8 +3,8 @@
   "name": "Batcave.biz Comics",
   "description": "Search, read, and download comics from batcave.biz.",
   "publisher": "V's Extentions",
-  "version": "0.3.0",
-  "releaseNotes": "Batcave is now read-only like Read Comics Online: removed the download provider and focused on catalog + page reader. Comic detail returns a schema-safe series Item; chapters and pages come from the source provider. Cover URLs secured and fields clamped.",
+  "version": "0.3.1",
+  "releaseNotes": "Fix reading: use the signed image list embedded in the reader page __DATA__.images (the PoW getChapterData flow is now only a fallback), chapter refs are full /reader/<news>/<chapter> paths, page ids and Referer image handling align with the manga reader contract, and the source connection no longer requires a separate login.",
   "license": "MIT",
   "sdk": "^1.0.0",
   "backend": "backend.js",
@@ -46,12 +46,16 @@
         {
           "id": "recent",
           "name": "Latest",
-          "kindIds": ["caye.manga:manga"]
+          "kindIds": [
+            "caye.manga:manga"
+          ]
         },
         {
           "id": "popular",
           "name": "Popular",
-          "kindIds": ["caye.manga:manga"]
+          "kindIds": [
+            "caye.manga:manga"
+          ]
         }
       ],
       "filters": [
@@ -87,8 +91,7 @@
       "connectionScopes": [
         "server"
       ],
-      "connectionGroup": "batcave",
-      "requiresConnection": true
+      "connectionGroup": "batcave"
     },
     {
       "id": "v.batcaveplugin:tools",
