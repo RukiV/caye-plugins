@@ -28,6 +28,14 @@ REPO_URL = "https://github.com/" + REPO_SLUG
 DEFAULT_BRANCH = "main"
 RAW_INDEX_URL = "https://raw.githubusercontent.com/" + REPO_SLUG + "/" + DEFAULT_BRANCH + "/index.json"
 RAW_ICON_BASE = "https://raw.githubusercontent.com/" + REPO_SLUG + "/" + DEFAULT_BRANCH + "/icons/"
+ICON_EXTS = (".png", ".svg", ".ico")
+
+def find_icon(plugin_id):
+    for ext in ICON_EXTS:
+        rel = "icons/%s%s" % (plugin_id, ext)
+        if (ROOT / rel).exists():
+            return rel, ext
+    return "icons/%s.svg" % plugin_id, ".svg"
 
 PLUGINS = {
     "khinsider": {
@@ -47,12 +55,6 @@ PLUGINS = {
         "expectedId": "v.rutrackerplugin",
         "tags": ["torrents", "music", "movies", "downloads"],
         "capabilities": ["downloads", "tool"],
-    },
-    "batcave": {
-        "dir": "batcave",
-        "expectedId": "v.batcaveplugin",
-        "tags": ["comics", "reader", "manga"],
-        "capabilities": ["metadata", "source", "tool"],
     },
     "readcomics": {
         "dir": "readcomicsonline",
@@ -435,9 +437,9 @@ def main():
     if info.get("downloadUrl") != asset_url or info.get("publisher") != PUBLISHER or info.get("version") != version:
         raise RuntimeError("share metadata mismatch: %s" % json.dumps({k: info.get(k) for k in ("downloadUrl", "publisher", "version")}))
 
-    icon_rel = "icons/%s.svg" % plugin_id
+    icon_rel, icon_ext = find_icon(plugin_id)
     if not (ROOT / icon_rel).exists():
-        raise RuntimeError("Missing listing icon %s" % icon_rel)
+        raise RuntimeError("Missing listing icon for %s (looked for %s.*)" % (plugin_id, plugin_id))
 
     entry = {
         "pluginId": info["id"],
@@ -451,7 +453,7 @@ def main():
         "notes": notes,
         "tags": cfg["tags"],
         "capabilities": cfg["capabilities"],
-        "icon": RAW_ICON_BASE + "%s.svg" % plugin_id,
+        "icon": RAW_ICON_BASE + "%s%s" % (plugin_id, icon_ext),
     }
 
     print("== [4/6] Updating local index.json ==")

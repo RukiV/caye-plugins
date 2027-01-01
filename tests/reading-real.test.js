@@ -17,14 +17,9 @@ function findFile(predicate) {
 
 const RCO_COMIC = findFile((n) => n.includes("Symbie") && !n.includes("#"));
 const RCO_READER = findFile((n) => n.includes("Symbie") && n.includes("#1") && !n.includes("p.2"));
-const BC_COMIC = findFile((n) => n.includes("Power Rangers") && n.includes("All Issues"));
-const BC_READER = findFile((n) => n.includes("Power Rangers") && n.includes("#5"));
 
-const read = (p) => fs.readFileSync(p, "utf8");
-const rcoComicHtml = read(RCO_COMIC);
-const rcoReaderHtml = read(RCO_READER);
-const bcComicHtml = read(BC_COMIC);
-const bcReaderHtml = read(BC_READER);
+const rcoComicHtml = fs.readFileSync(RCO_COMIC, "utf8");
+const rcoReaderHtml = fs.readFileSync(RCO_READER, "utf8");
 
 const cache = new Map();
 
@@ -69,7 +64,6 @@ const eq = (a, b, m) => assert.strictEqual(a, b, m || "");
 const ok = (v, m) => assert.ok(v, m || "");
 
 async function main() {
-  // ---------- RCO ----------
   const RCO_SLUG = "the-amazing-spider-man-symbie-2026";
   const rco = loadBackend("readcomicsonline/backend.js", (u) => {
     if (u.includes("/comic/" + RCO_SLUG + "/1")) return rcoReaderHtml;
@@ -102,47 +96,6 @@ async function main() {
     eq(found.state, "complete");
     eq(found.items[0].pages.length >= 27, true);
     const resolved = await rco.sourceResolve({ config: {} }, { ref: { nativeId: chId }, sourceId: "pages", pageId: "1" });
-    ok(resolved.handle, "handle");
-    eq(resolved.origin, "pages");
-  });
-
-  // ---------- Batcave ----------
-  const BC_STEM = "38427-power-rangers-green-2026";
-  const BC_NEWS = "38427";
-  const bc = loadBackend("batcave/backend.js", (u) => {
-    if (u.includes("/reader/" + BC_NEWS + "/279661")) return bcReaderHtml;
-    if (u.includes(BC_STEM)) return bcComicHtml;
-    return "<html></html>";
-  });
-
-  await test("Batcave real comic: parses 5 __DATA__ chapters and reader-path ids", () => {
-    const comic = bc.parseComicPage(bcComicHtml, "https://batcave.biz", BC_STEM);
-    eq(comic.chapters.length, 5);
-    const ids = comic.chapters.map((c) => String(c.id));
-    ok(ids.includes("272380") && ids.includes("279661"), "issue ids");
-    const first = comic.chapters.find((c) => String(c.id) === "272380");
-    const fifth = comic.chapters.find((c) => String(c.id) === "279661");
-    eq(bc.buildChapterNativeId(BC_STEM, first), "reader/38427/272380");
-    eq(bc.buildChapterNativeId(BC_STEM, fifth), "reader/38427/279661");
-  });
-
-  await test("Batcave real reader: uses embedded __DATA__.images signed CDN list", async () => {
-    const pages = await bc.getChapterPages({ config: { siteUrl: "https://batcave.biz" } }, "reader/38427/279661");
-    eq(pages.length, 28);
-    ok(pages[0].url.indexOf("https://img.batcave.biz/") === 0, pages[0].url.slice(0, 80));
-    ok(/[?&]s=/.test(pages[0].url), "signed url");
-    eq(pages[0].name, "Page 1");
-  });
-
-  await test("Batcave source.list -> source.find -> resolve end to end", async () => {
-    const list = await bc.sourceList({ config: { siteUrl: "https://batcave.biz" } }, { nativeId: BC_STEM });
-    eq(list.installments.length, 5);
-    const chId = list.installments[0].ref.nativeId;
-    ok(/^reader\/38427\//.test(chId), chId);
-    const found = await bc.sourceFind({ config: {} }, { nativeId: "reader/38427/279661" });
-    eq(found.state, "complete");
-    eq(found.items[0].pages.length, 28);
-    const resolved = await bc.sourceResolve({ config: {} }, { ref: { nativeId: "reader/38427/279661" }, sourceId: "pages", pageId: "1" });
     ok(resolved.handle, "handle");
     eq(resolved.origin, "pages");
   });

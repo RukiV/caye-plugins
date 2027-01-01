@@ -2,28 +2,6 @@
   "publisher": "V's Extentions",
   "releases": [
     {
-      "pluginId": "v.batcaveplugin",
-      "name": "Batcave.biz Comics",
-      "version": "0.3.1",
-      "url": "https://github.com/RukiV/caye-plugins/releases/download/v.batcaveplugin-0.3.1/v.batcaveplugin-0.3.1.caye.zip",
-      "digest": "sha256:08ddac44608b74937ca6fb5112f7de95e53dfce688fbf972abf3c192014567f6",
-      "publisher": "V's Extentions",
-      "sdk": "^1.0.0",
-      "description": "Search, read, and download comics from batcave.biz.",
-      "notes": "Fix reading: use the signed image list embedded in the reader page __DATA__.images (the PoW getChapterData flow is now only a fallback), chapter refs are full /reader/<news>/<chapter> paths, page ids and Referer image handling align with the manga reader contract, and the source connection no longer requires a separate login.",
-      "tags": [
-        "comics",
-        "reader",
-        "manga"
-      ],
-      "capabilities": [
-        "metadata",
-        "source",
-        "tool"
-      ],
-      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.batcaveplugin.svg"
-    },
-    {
       "pluginId": "v.khinsiderplugin",
       "name": "KHInsider Soundtracks",
       "version": "0.2.9",
@@ -43,7 +21,7 @@
         "source",
         "tool"
       ],
-      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.khinsiderplugin.svg"
+      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.khinsiderplugin.png"
     },
     {
       "pluginId": "v.readcomicsonlineplugin",
@@ -65,7 +43,7 @@
         "source",
         "tool"
       ],
-      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.readcomicsonlineplugin.svg"
+      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.readcomicsonlineplugin.png"
     },
     {
       "pluginId": "v.rutrackerplugin",
@@ -87,7 +65,7 @@
         "downloads",
         "tool"
       ],
-      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.rutrackerplugin.svg"
+      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.rutrackerplugin.png"
     },
     {
       "pluginId": "v.vgmdbplugin",
@@ -109,7 +87,7 @@
         "metadata",
         "tool"
       ],
-      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.vgmdbplugin.svg"
+      "icon": "https://raw.githubusercontent.com/RukiV/caye-plugins/main/icons/v.vgmdbplugin.png"
     }
   ]
 }
